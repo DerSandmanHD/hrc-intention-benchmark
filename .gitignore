@@ -1,0 +1,13 @@
+# Allow only the research code, documentation and model recipes.
+*
+!*/
+!.gitignore
+!/*.md
+!/requirements*.txt
+!/configs/*.json
+!/hrc/**/*.py
+!/hrc/deployment/*.html
+!/hrc/deployment/*.js
+!/tests/*.py
+__pycache__/
+.venv/

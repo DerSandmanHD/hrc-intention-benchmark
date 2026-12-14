@@ -1,0 +1,24 @@
+{
+  "variants": [
+    "mlp",
+    "gru",
+    "transformer",
+    "temporal_channel",
+    "clip_transformer",
+    "clip_modality",
+    "clip_cross"
+  ],
+  "seeds": [
+    42
+  ],
+  "pose_weights": [
+    0.0
+  ],
+  "width": 48,
+  "epochs": 1,
+  "batch_size": 32,
+  "lr": 0.0003,
+  "sample_seed": 42,
+  "max_training_windows": 32,
+  "object_scope": "fetch"
+}

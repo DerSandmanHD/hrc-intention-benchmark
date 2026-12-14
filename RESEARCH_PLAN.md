@@ -39,6 +39,48 @@ Joined the 214 frozen sequence keys in sampling_by_sequence.csv to 244 unique ma
 4. Integrate perception and replay, then validate live calibration and repeated detections. Freeze the study protocol before introducing physical robot motion.
 5. Freeze manifests, code revision, hyperparameters and training budget with the supervisor before full runs. Publish per-seed metrics, support and failure cases. Keep participant metadata, credentials, videos and checkpoints outside Git.
 
+## Findings on the historical pose objective
+
+The final thesis table in `thesis_final_v2_corrected_alignment/final_summary/final_seed_results.csv` contains a matched ablation. The two configurations agree on data, architecture and training settings except for pose weight. Both select by validation intention macro-F1 and share the same historical test endpoints (2,199 phase windows, 304 hand windows). Values are means and sample SD over seeds 42–44.
+
+| Historical residual model | Intention macro-F1 | Receiving-hand macro-F1 |
+| --- | ---: | ---: |
+| Standard pose loss, weight 1 | 0.8280 ± 0.0152 | 0.9477 ± 0.0132 |
+| No pose loss, weight 0 | 0.8267 ± 0.0104 | 0.9535 ± 0.0025 |
+| Mean change when removed | −0.0014 | +0.0058 |
+
+The signs reverse for seed 43 compared with 42 and 44 on both outcomes. These results offer no consistent improvement across seeds. The reduced output contract and measured-hand deployment motivate the zero-loss primary system. The older data representation and absence of an instance head limit transfer of these estimates.
+
+## Release status and benchmark contract
+
+The [reproduction guide](REPRODUCTION.md) describes the implemented pipeline. The primary models share width 48, a hierarchical three-class distribution, a masked instance scorer and a two-class receiving-side head. A shared MLP maps every visible centre into a token. Their masked mean summarizes the scene at each tick. A query derived from the final representation scores the current tokens. This preserves different instances of one class and avoids learning slot IDs. Invalid slots are excluded from the softmax.
+
+| Config key | Fusion and temporal model | CLIP |
+| --- | --- | --- |
+| mlp | Flatten all 20 projected ticks and apply a dense layer | No |
+| gru | Final state of one recurrent layer | No |
+| transformer | One temporal encoder with learned positions | No |
+| temporal_channel | Mix temporal and feature-channel Transformer summaries with two learned softmax weights | No |
+| clip_transformer | Add a frozen scene embedding projected at each tick | Yes |
+| clip_modality | Weight gaze, VIO, each wrist, object set and appearance per tick, masking unavailable groups | Yes |
+| clip_cross | Sensor and candidate queries attend to valid CLIP observations within the history | Yes |
+
+Use all 50,534 training windows, seeds 42/43/44, AdamW at 0.0003, weight decay 0.0001, gradient norm cap 1, batches of 32 and 20 epochs. Shuffle with a separate generator seeded identically per paired run. The Transformer uses four heads, a 96-unit feedforward layer and dropout 0.1. Compare families with shared modalities first. The CLIP contrast changes available information. Parameter counts are recorded per model.
+
+The primary loss sums phase negative log-likelihood and the mean of each eligible cross-entropy, independently masked. Only a visible true Fetch target supplies object loss. Only a known true Handover side supplies hand loss. No ground-truth phase conditions the network. The optional training arm adds a separate linear readout of receiving-wrist xyz at +10 ticks. Apply Smooth L1 with beta 0.1 m and weights 0, 0.1 and 1 on the additive CLIP Transformer. Require Handover at both ticks and a valid later wrist. The readout is excluded from saved models and inference. This tests future translation supervision only. It differs from the original orientation and residual task.
+
+**Endpoints.** Select the earliest maximum validation intention macro-F1. Report hand macro-F1 with both class counts, confusion matrices, object top-1 over all annotated Fetch windows, recall ceiling, conditional top-1, normalized uv error and joint phase-plus-argument accuracy. Compare uniform visible choice and nearest valid gaze on the same denominator. Report equal-participant and pooled estimates. Record latency percentiles and memory for deployment separately.
+
+**Before confirmation.** Predefine a participant-grouped sensitivity study inside the development cohort. Stratify whole people by side support, require both sides in training and validation and freeze the folds for every method. Do not repair the historical test split by moving people. Prespecify first-decision and per-event accuracy alongside window metrics. For uncertainty, average paired seeds within participant and resample whole participants. Three historical validation wearers cannot support a reliable generalization interval.
+
+## Ground truth and user study priorities
+
+1. Confirm whether Fetch means target selection, independent retrieval or an explicit robot request. Keep the existing phase names until task instructions or independent review resolve that distinction. Record ambiguous and absent targets separately. Check whether handedness is fixed per person or imposed by the procedure.
+2. On the marker-free recordings, ask two independent reviewers to identify the intended instance from task evidence and eventual interaction, blind to model outputs. Record session key, interval, stable instance ID, class, visibility, box, evidence source and uncertainty. Adjudicate disagreements. Report label coverage, agreement, class support, occlusion and centre error. If task evidence is insufficient, collect instructed trials with post-trial confirmation.
+3. Generate all detector boxes first with a fixed detector, threshold and class list. Align annotations by native timestamp. Associate visible annotated boxes to candidates one-to-one using an agreed overlap threshold. Treat unmatched known targets as misses. Never insert an oracle box, sort by target, infer identity from gaze alone or use future tracking to generate input positions. Test marker occlusion in RGB and randomized layouts to quantify shortcuts.
+4. For a robot pilot, verify fixations, tag placement and current wrist transforms. Measure sensing, inference, communication and planning separately. Log false offers, wrong objects and hands, aborts, task completion and time to transfer. Require approved study procedures and a separate validated controller before the first physical trial.
+5. For the later user study, counterbalance explicit request, gaze-based selection and the frozen learned system within participant. Hold task layout distributions, physical controller and confirmation policy constant. Record comfort and perceived control after each condition. Estimate sample size from pilot variability and a declared minimum meaningful change. Analyze paired differences with participants as the unit.
+
 ## Related datasets
 
 | Study | Scale and task | Comparison to our question |
@@ -59,4 +101,11 @@ The working year is 2027. The discussed targets are 1 March for IROS and 31 Marc
 - Early February — complete grouped validation and paper tables, assess whether the robot part has sufficient evidence.
 - By 22 February — freeze a manuscript, check submission rules and review the release with the supervisor. Plan a separate study if robot evidence is incomplete.
 
-Reuse frozen CLIP features. Historical accounting records about 23 min for extraction and 69 s for nine two-epoch baseline pilots on two CPU cores. Budget several CPU hours for full comparisons and validate throughput on a single short job first. Reserve at least 8 GB RAM for data processing, separate space for the 68 GB raw recording set plus masters and caches, and one optional GPU for online vision. Exact costs require measurement.
+Reuse frozen CLIP features. Historical accounting records about 23 min for extraction and 69 s for nine two-epoch baseline pilots on two CPU cores. The matrix has 21 runs with about 21.2 million training-window presentations. The auxiliary study adds nine runs with about 9.1 million presentations, including three repeated zero-weight references. A linear extrapolation using total training and validation examples suggests roughly 4 hours wall time on two cores. Scaling by training examples alone gives about 16 hours. These are planning scenarios, sensitive to the higher channel-attention cost and the different training-to-validation ratio. Profile one approved pilot before scheduling the matrix. Reserve at least 8 GB RAM for data processing, separate space for the 68 GB raw recording set plus masters and caches, and one optional GPU for online vision. Exact costs require measurement.
+
+
+## Verification on the compact release
+
+The synthetic checks exercise all seven models and all three auxiliary weights. They also cover missing observations, endpoint alignment, participant overlap, label perturbation, candidate permutations, checkpoint replay and stream timing. The archived full pilot agrees with the original implementation to within 0.000001 on 24 synthetic windows. A short training-recording VRS replay yielded 14 decisions with detector boxes and measured hand joints after anchoring. These are integration checks only.
+
+A fresh review join confirms the label counts above. The only locally present original master report predates the required schema and disagrees with the current review. Use the verified cluster snapshot. Full source extraction, detector accuracy, a visually inspected live dashboard, hardware timing, physical trials and the full comparison remain outstanding.

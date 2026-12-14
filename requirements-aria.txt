@@ -1,0 +1,8 @@
+-r requirements.txt
+projectaria-tools==2.3.0
+pandas==2.3.3
+scipy==1.15.3
+opencv-python==4.12.0.88
+torchvision==0.23.0
+ultralytics==8.4.53
+open_clip_torch==2.26.1
