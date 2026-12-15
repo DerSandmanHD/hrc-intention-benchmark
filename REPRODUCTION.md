@@ -53,7 +53,7 @@ Confusion rows are true classes, columns are predictions. The order is Continue,
 
 ## Weights and demonstration
 
-**Research weights.** The archived full learned-gate pilot is compatible for inference. Obtain `output/paper_joint/checkpoints/learned_full_seed42/best.pt` from the authorized thesis handover or the corresponding `learned_full_seed42/best.pt` in the restricted pilot runs. Its SHA-256 is `43cb9338d4557184b9086a13c239e6c8df6a05b10b00a5673e072f8c0e6dd535`. The matching manifest SHA-256 is `8cdd9ad7677915d92e29e3e8269906c019201e28d20f293ae720a41888d077da`. No public checkpoint link exists for the seven new configurations. The quick start builds working synthetic checkpoints locally.
+**Research weights.** Use `MODEL=weights/joint-pilot/best.pt` for the archived learned-gate pilot. Its matching input manifest has SHA-256 `8cdd9ad7677915d92e29e3e8269906c019201e28d20f293ae720a41888d077da`. New benchmark checkpoints are created by training. The quick start builds synthetic checkpoints and uses the same evaluation entry point. [Saved weights and checksums](weights/README.md)
 
 For archive replay, set `MODEL` to a matching checkpoint and `KEY` to a training recording key from the private manifest. Output starts after 20 ticks. Use a new JSONL path for machine-readable events, or omit `--jsonl` for the GUI.
 

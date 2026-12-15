@@ -11,3 +11,11 @@
 !/tests/*.py
 __pycache__/
 .venv/
+!/legacy/*.md
+!/legacy/*.py
+!/legacy/Training/*.py
+!/legacy/configs/*.json
+!/weights/README.md
+!/weights/manifest.json
+!/weights/*/*.pt
+!/weights/*/*.normalizer.json

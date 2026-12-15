@@ -14,7 +14,7 @@ The audit covers the local thesis checkout at 9901d8a including uncommitted chan
 | Object grounding | Recording-level target IDs and receiver sides exist for 214/214 in the local review join. Marker-free reviews have no intended instance. | Reproduce coverage, handle empty sets and missing targets, define independent instance annotation and detector matching. |
 | Evaluation | Training/paper_joint/train.py evaluates overlapping windows. output/paper_joint/REPORT.md describes a small validation pilot. | Separate evaluation from fitting, include candidate recall, conditional and end-to-end accuracy, subject-level summaries and paired controls. |
 | GUI | Training/aria_live_inference.py and aria_dashboard show observed hands, gaze and YOLO. Paper mode hides the intention panel and still runs a thesis checkpoint. | Pass detector centres into the joint scorer, show predicted state, preserve measured pose and publish observation-only records. |
-| Release | The existing checkout mixes data, notebooks, results, recordings, user-specific paths and experiment history. Local masters and caches are incomplete. | Start with empty Git history. Ship code, configs, tests and instructions only. Keep archives and model weights in controlled storage. |
+| Release | The existing checkout mixes data, notebooks, results, recordings, user-specific paths and experiment history. Local masters and caches are incomplete. | Start with empty Git history. Keep code, configs, tests and documentation in an independent history. The private repo also includes the approved checkpoints listed in the weights inventory. |
 
 ## Dataset evidence and limitations
 
@@ -37,7 +37,7 @@ Joined the 214 frozen sequence keys in sampling_by_sequence.csv to 244 unique ma
 2. Implement MLP, GRU, vanilla Transformer and temporal/channel gated Transformer on common nonvisual signals and object positions. Add frozen CLIP to the Transformer with additive fusion, modality weighting or cross-attention. Keep identical heads and participants. Report parameter counts and runtime. Compare the additive CLIP model with vanilla to isolate appearance.
 3. Use a single deterministic paired training and validation protocol. Select by validation intention macro-F1 with earliest ties. Compare zero, reduced and full auxiliary pose weights at fixed architecture, sample order and seeds. Measure paired changes in intention and hand F1. Do not select on test.
 4. Integrate perception and replay, then validate live calibration and repeated detections. Freeze the study protocol before introducing physical robot motion.
-5. Freeze manifests, code revision, hyperparameters and training budget with the supervisor before full runs. Publish per-seed metrics, support and failure cases. Keep participant metadata, credentials, videos and checkpoints outside Git.
+5. Freeze manifests, code revision, hyperparameters and training budget with the supervisor before full runs. Publish per-seed metrics, support and failure cases. Keep participant metadata, credentials and recordings in controlled storage.
 
 ## Findings on the historical pose objective
 

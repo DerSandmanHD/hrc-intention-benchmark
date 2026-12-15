@@ -28,7 +28,7 @@ Open the local address printed by the last command to see the predictions and th
 
 To train on the study recordings, get the prepared data folder from the project data custodian. It contains `manifest.json` and the NPZ files it refers to. The benchmark configuration uses the same participant split and training settings for all seven models. The guide explains how to prepare the data from the archived sources, train, and evaluate a saved checkpoint. [Training and reproduction guide](REPRODUCTION.md)
 
-For the **joint intention, object and hand pilot**, use the saved pilot checkpoint with its matching input package. For the **original thesis models that predicted future wrist positions**, use the separate thesis handover. It contains the original code snapshot, run configurations, and instructions for obtaining the archived data and environment.
+For the **joint intention, object and hand pilot**, the checkpoint is already in this repo. To evaluate its original scores, use the matching input manifest and NPZ files. The **original thesis models** have their training code, two main training recipes and the available saved checkpoints here too. [Saved weights](weights/README.md) · [Original thesis models](legacy/README.md)
 
 ## Where the code is
 

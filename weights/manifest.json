@@ -1,0 +1,130 @@
+{
+  "schema": 1,
+  "checkpoints": [
+    {
+      "path": "joint-pilot/best.pt",
+      "sha256": "43cb9338d4557184b9086a13c239e6c8df6a05b10b00a5673e072f8c0e6dd535",
+      "bytes": 264608,
+      "family": "joint-pilot",
+      "provenance": "Archived learned-gate pilot",
+      "seed": 42
+    },
+    {
+      "path": "thesis-terminal/seed44.pt",
+      "sha256": "2aaf237944d1d61cce65af7383c8b0b7f54fd6e2bff52d6559f26258cd34ff4c",
+      "bytes": 287162,
+      "family": "thesis-terminal",
+      "provenance": "Final corrected thesis matrix, selected by validation intention macro-F1",
+      "seed": 44,
+      "normalizer": "thesis-terminal/seed44.normalizer.json",
+      "normalizer_sha256": "b93b37987e36cc52b2c98fea27c774d3f3328f8693d6d743ea73bee50bab36f6"
+    },
+    {
+      "path": "thesis-mixed-adaptation/seed42.pt",
+      "sha256": "119fae0f3e787ff4eca2f14876eeae77a5da2a42ff28648da32c9cd97fa11ffe",
+      "bytes": 768258,
+      "family": "thesis-mixed-adaptation",
+      "provenance": "Verified against the frozen adaptation lock",
+      "seed": 42,
+      "normalizer": "thesis-mixed-adaptation/seed42.normalizer.json",
+      "normalizer_sha256": "b93b37987e36cc52b2c98fea27c774d3f3328f8693d6d743ea73bee50bab36f6"
+    },
+    {
+      "path": "thesis-mixed-adaptation/seed43.pt",
+      "sha256": "57b14d67dce7d38e067af0a09585391854472a26a78e4e3b70e9c8d2c6c970e6",
+      "bytes": 768258,
+      "family": "thesis-mixed-adaptation",
+      "provenance": "Verified against the frozen adaptation lock",
+      "seed": 43,
+      "normalizer": "thesis-mixed-adaptation/seed43.normalizer.json",
+      "normalizer_sha256": "b93b37987e36cc52b2c98fea27c774d3f3328f8693d6d743ea73bee50bab36f6"
+    },
+    {
+      "path": "thesis-mixed-adaptation/seed44.pt",
+      "sha256": "4f1ea14d0bdaa343564d793be7da816043c0285d2f61893b4d67a255839d6824",
+      "bytes": 768258,
+      "family": "thesis-mixed-adaptation",
+      "provenance": "Verified against the frozen adaptation lock",
+      "seed": 44,
+      "normalizer": "thesis-mixed-adaptation/seed44.normalizer.json",
+      "normalizer_sha256": "b93b37987e36cc52b2c98fea27c774d3f3328f8693d6d743ea73bee50bab36f6"
+    },
+    {
+      "path": "thesis-adaptation-source/seed42.pt",
+      "sha256": "26f3be027855a5a03fed991716354624011ffed73448d80ac8212f0dd4f9d14c",
+      "bytes": 765954,
+      "family": "thesis-adaptation-source",
+      "provenance": "Initialization checkpoint for the archived adaptation study",
+      "seed": 42,
+      "normalizer": "thesis-adaptation-source/seed42.normalizer.json",
+      "normalizer_sha256": "b93b37987e36cc52b2c98fea27c774d3f3328f8693d6d743ea73bee50bab36f6"
+    },
+    {
+      "path": "thesis-live-demo/best_intention_model.pt",
+      "sha256": "3baf56261d1235e91243b33a19e9ed7328f3c704dd7047153217c92feafb7403",
+      "bytes": 765506,
+      "family": "thesis-live-demo",
+      "provenance": "Earlier deployment checkpoint",
+      "seed": 43,
+      "normalizer": "thesis-live-demo/best_intention_model.normalizer.json",
+      "normalizer_sha256": "78f7541a709e595dd1cb2116ebdbb10610d15fb31b8d7ce2594cece4c410f87f"
+    },
+    {
+      "path": "thesis-live-demo/best_pose_model.pt",
+      "sha256": "4b29f3304cf906d9d9eca54d02b99e35d9d0ec07ed37af47c926929c5bb79768",
+      "bytes": 765170,
+      "family": "thesis-live-demo",
+      "provenance": "Earlier deployment checkpoint",
+      "seed": 43,
+      "normalizer": "thesis-live-demo/best_pose_model.normalizer.json",
+      "normalizer_sha256": "78f7541a709e595dd1cb2116ebdbb10610d15fb31b8d7ce2594cece4c410f87f"
+    },
+    {
+      "path": "thesis-early-demo/best_intention_model.pt",
+      "sha256": "58f32b24fdf889eba046eb0d4f67766cb21b48721ac823be2929529fa4b1eb54",
+      "bytes": 765058,
+      "family": "thesis-early-demo",
+      "provenance": "Earlier deployment checkpoint",
+      "seed": 44,
+      "normalizer": "thesis-early-demo/best_intention_model.normalizer.json",
+      "normalizer_sha256": "26db5dbf8bb94647200ed417af6db9ddc2089eba8cadd99ab0a1013026723f0c"
+    },
+    {
+      "path": "thesis-early-demo/best_pose_model.pt",
+      "sha256": "3bbc02d71feb3a42f05f049a190d1878981cc2c825497fa8de4131edce93537f",
+      "bytes": 764658,
+      "family": "thesis-early-demo",
+      "provenance": "Earlier deployment checkpoint",
+      "seed": 44,
+      "normalizer": "thesis-early-demo/best_pose_model.normalizer.json",
+      "normalizer_sha256": "26db5dbf8bb94647200ed417af6db9ddc2089eba8cadd99ab0a1013026723f0c"
+    }
+  ],
+  "missing_primary_thesis_checkpoints": [
+    {
+      "experiment": "residual_current_gate",
+      "seed": 42,
+      "sha256": "b3c1d755e71912e468d4fcb7f18c81f3b83a9ab6e45085dbfd669c1c4a835736"
+    },
+    {
+      "experiment": "residual_current_gate",
+      "seed": 43,
+      "sha256": "565d6262820a6505e64bb60f991de297b1f37ec3930f31f9a36e48746a20a0d0"
+    },
+    {
+      "experiment": "residual_current_gate",
+      "seed": 44,
+      "sha256": "9019ecb1d67ceae34fb6f47f17bc4cd8ce5661b7f889c0d0678d87ee8cdf3551"
+    },
+    {
+      "experiment": "terminal_endpose_learned",
+      "seed": 42,
+      "sha256": "60f446ffb9f79e2a7a5ef765456461d0a9bb82af40879f2003890f5e9acce8f4"
+    },
+    {
+      "experiment": "terminal_endpose_learned",
+      "seed": 43,
+      "sha256": "aee7a1259c502e4405a33b1c155905ff13c031a92b2dfc743b8218f96269dd13"
+    }
+  ]
+}
