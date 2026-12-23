@@ -6,9 +6,8 @@ from collections import Counter
 from itertools import combinations
 from pathlib import Path
 
-
-from .native import reviews
 from .prepare import cohort
+from .reviews import reviews
 
 
 def validation_people(records, labels):

@@ -6,18 +6,30 @@ import json
 from collections import Counter
 from pathlib import Path
 
+from ..data import digest
 from ..protocol import OBJECT_IDS, SPLITS
+
+
+REVIEWS_SHA = "9ae3af65dc0d2d6a1077e94017a26dcb382274ab015f909fa1afff53f99b09d6"
+
+
+def reviews(root):
+    path = root / "Data_collection/manual_timestamp_review.csv"
+    if digest(path) != REVIEWS_SHA:
+        raise ValueError("Expected the frozen manual reviews")
+    with path.open(newline="", encoding="utf-8-sig") as f:
+        rows = list(csv.DictReader(f))
+    lookup = {r["sequence_id"]: r for r in rows}
+    if len(lookup) != len(rows):
+        raise ValueError("Duplicate review")
+    return lookup
 
 
 def review_summary(root):
     from .prepare import cohort
 
     base = root / "Data_collection"
-    with (base / "manual_timestamp_review.csv").open(newline="", encoding="utf-8-sig") as f:
-        rows = list(csv.DictReader(f))
-    lookup = {r["sequence_id"]: r for r in rows}
-    if len(lookup) != len(rows):
-        raise ValueError("Duplicate review keys")
+    lookup = reviews(root)
     counts = {split: Counter() for split in SPLITS}
     for key, _, split in cohort(root):
         stats = counts[split]

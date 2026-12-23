@@ -2,6 +2,7 @@
 
 import argparse
 import json
+from importlib.metadata import version
 from collections import Counter, defaultdict
 from concurrent.futures import ProcessPoolExecutor
 from multiprocessing import get_context
@@ -386,7 +387,12 @@ def main():
         "--limit", type=int, help="Prepare the first N recordings as an extraction smoke test"
     )
     parser.add_argument("--workers", type=int, default=1, help="Independent recording workers")
+    parser.add_argument(
+        "--require-pilot", action="store_true", help="Require the exact December pilot manifest"
+    )
     args = parser.parse_args()
+    if args.require_pilot and (args.limit is not None or version("projectaria-tools") != "2.1.2"):
+        parser.error("Exact pilot replay requires projectaria-tools 2.1.2 and the full cohort")
     if args.workers < 1:
         parser.error("--workers must be positive")
     from .reviews import review_summary
@@ -442,6 +448,19 @@ def main():
             indent=2,
         )
     )
+
+    fingerprint = digest(args.output / "manifest.json")
+    pilot = fingerprint == "8cdd9ad7677915d92e29e3e8269906c019201e28d20f293ae720a41888d077da"
+    provenance = {
+        "packages": {k: version(k) for k in ("projectaria-tools", "numpy", "pandas", "scipy")},
+        "manifest_sha256": fingerprint,
+        "matches_joint_pilot": pilot,
+    }
+    (args.output / "extraction.json").write_text(json.dumps(provenance, indent=2))
+    if args.require_pilot and not pilot:
+        raise ValueError(
+            "Rebuilt manifest differs from the pilot. Inspect extraction.json and the original source hashes."
+        )
 
 
 if __name__ == "__main__":
