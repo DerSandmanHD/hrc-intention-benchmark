@@ -6,6 +6,8 @@
 
 **Development closure · 23 December 2026.** All 27 additional fits at revision `23fb2fa` completed and passed independent validation. We checked 48 training histories, selected epochs and checkpoint digests, and rehearsed the event analysis on validation. The private evidence lock was generated and verified with revision `3163709` before the held-out evaluation. See the [protocol](FINAL_PROTOCOL.md) and [reproduction procedure](REPRODUCTION.md#freeze-the-final-comparison). The separate development arms cannot replace a primary model. Study reports and all newly fitted weights stay outside Git.
 
+**Held-out run · 23 December 2026.** The approved comparison at revision `3163709` ran once on the original 21 selected checkpoints. The 27 development fits were excluded. We verified the output hashes, class counts, event totals, confusion matrices and joint accuracy from the saved report. The reserved test folder and private lock remain on the cluster. Use the existing report for further tables. This split has now been evaluated. Any model change informed by these results needs independent confirmation on new wearers.
+
 ### Which labels support this benchmark?
 
 The thesis methods chapter, “Recording Procedure” and “Audio-Based Phase Segmentation”, describes a sequence of instructions. Participants first interacted with objects, then selected, looked at and pointed to one item between SECOND and DONE. After THIRD they extended the receiving hand. The benchmark predicts these recorded phases. The protocol does not independently establish a spontaneous change in the need for assistance. Since participants were instructed to look at the item, nearest gaze is an important baseline.
@@ -198,7 +200,7 @@ The [IEEE RAS calendar](https://www.ieee-ras.org/event/2027-ieee-rsj-internation
 
 - December — freeze the phase definitions, verified inputs and split for the first full run.
 - January — review the paired validation results, missed targets, split support and uncertainty with the supervisor.
-- Early February — complete grouped validation and paper tables, assess whether the robot part has sufficient evidence.
+- Early February — review the paper tables and assess whether the robot part has sufficient evidence.
 - By 22 February — freeze a manuscript, check submission rules and review the release with the supervisor. Plan a separate study if robot evidence is incomplete.
 
 Reuse frozen CLIP features. Historical accounting records about 23 min for extraction and 69 s for nine two-epoch baseline pilots on two CPU cores. The matrix has 21 runs with about 21.2 million training-window presentations. The auxiliary study adds nine runs with about 9.1 million presentations, including three repeated zero-weight references. A linear extrapolation using total training and validation examples suggests roughly 4 hours wall time on two cores. Scaling by training examples alone gives about 16 hours. These are planning scenarios, sensitive to the higher channel-attention cost and the different training-to-validation ratio. Profile one approved pilot before scheduling the matrix. Reserve at least 8 GB RAM for data processing, separate space for the 68 GB raw recording set plus masters and caches, and one optional GPU for online vision. Exact costs require measurement.
@@ -207,7 +209,7 @@ Reuse frozen CLIP features. Historical accounting records about 23 min for extra
 
 The synthetic checks exercise all seven models and all three auxiliary weights. They also cover missing observations, endpoint alignment, participant overlap, label perturbation, candidate permutations, checkpoint replay and stream timing. The archived full pilot agrees with the original implementation to within 0.000001 on 24 synthetic windows. A short training-recording VRS replay yielded 14 decisions with detector boxes and measured hand joints after anchoring. These are integration checks only.
 
-A fresh review join confirms the label counts above. The only locally present original master report predates the required schema and disagrees with the current review. Use the verified cluster snapshot. Detector accuracy, live hardware timing, physical trials and held-out evaluation remain outstanding.
+A fresh review join confirms the label counts above. The only locally present original master report predates the required schema and disagrees with the current review. Use the verified cluster snapshot. Detector accuracy, live hardware timing and physical trials remain outstanding.
 
 ### Checks after implementation
 
