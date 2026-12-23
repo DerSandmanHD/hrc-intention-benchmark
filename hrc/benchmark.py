@@ -87,10 +87,20 @@ def write_report(folder, table, resources):
             writer = csv.DictWriter(file, fieldnames=rows[0].keys())
             writer.writeheader()
             writer.writerows(rows)
-    latex = [r"\begin{tabular}{llrr}", r"Model & Metric & Mean & SD \\ \hline"]
+    latex = [
+        r"\begingroup\small\setlength{\tabcolsep}{3pt}",
+        r"\begin{tabular}{lrrrr}",
+        r"Model & Intent F1 & Hand F1 & Object & Joint \\ \hline",
+    ]
+    columns = ("intention_macro_f1", "receiving_hand_macro_f1", "object_top1", "joint_accuracy")
 
-    def fmt(x):
-        return f"{x:.4f}" if x is not None else "--"
+    def fmt(row):
+        if row["mean"] is None:
+            return "--"
+        value = f"{row['mean']:.3f}"
+        if row["sd"] is not None:
+            value += rf"\pm {row['sd']:.3f}"
+        return "$" + value + "$"
 
     plot = [r for r in table if r["metric"] == "joint_accuracy"]
     height = len(plot) * 40 + 95
@@ -100,9 +110,11 @@ def write_report(folder, table, resources):
         '<g font-family="sans-serif" fill="#153543" font-size="15">',
         '<text x="15" y="24">Joint accuracy by participant · mean and 95% bootstrap interval</text>',
     ]
-    for row in table:
-        cols = (row["model"], row["metric"], fmt(row["mean"]), fmt(row["sd"]))
-        latex.append(" & ".join(cols).replace("_", r"\_") + r" \\")
+    for row in plot:
+        model = row["model"]
+        name = model.removesuffix("_pose0").replace("_", " ")
+        scores = {r["metric"]: r for r in table if r["model"] == model}
+        latex.append(" & ".join([name, *(fmt(scores[k]) for k in columns)]) + r" \\")
     for i, row in enumerate(plot):
         y = 55 + i * 40
         svg.append(f'<text x="15" y="{y+5}">{row["model"]}</text>')
@@ -116,7 +128,7 @@ def write_report(folder, table, resources):
     for i in range(5):
         svg.append(f'<text x="{265+i*100}" y="{height-18}" text-anchor="middle">{i*25}%</text>')
     (folder / "joint.svg").write_text("\n".join(svg + ["</g></svg>"]))
-    (folder / "scores.tex").write_text("\n".join(latex + [r"\end{tabular}"]))
+    (folder / "scores.tex").write_text("\n".join(latex + [r"\end{tabular}\endgroup"]))
 
 
 def evaluate_matrix(a):
