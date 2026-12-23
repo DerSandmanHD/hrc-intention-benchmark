@@ -68,7 +68,7 @@ These are new inputs. The old pilot uses a different tick origin and calibrated 
 
 ### Choose a validation split
 
-The default is historical. Generate the optional sensitivity assignment from the frozen reviews and descriptor. It keeps whole wearers together and preserves the test split.
+Without an override, training uses the historical split (170/21/23). For the first full run on 23 December we used the two-sided split (165/26/23). Generate that assignment from the frozen reviews and descriptor. It keeps whole wearers together and preserves the test split.
 
 ```bash
 "${FROZEN:-python}" -m hrc.preprocess.split --root "$ROOT" --output "$WORK/sensitivity.json"
@@ -87,7 +87,7 @@ Use `--validation-people "$WORK/sensitivity.json"` on **training** with a full d
 
 ## Fit and evaluate
 
-The following full experiments are planned and require approval before launch. All three recipes include the additive CLIP Transformer with zero pose loss as a reference. Write results to different directories. CPU is the default. For supported CUDA environments use `--device cuda` and set `CUBLAS_WORKSPACE_CONFIG=:4096:8` before starting Python.
+The first full run uses the benchmark recipe only. The pose and instance ablations are separate experiments. All three recipes include the additive CLIP Transformer with zero pose loss as a reference. Write results to different directories. CPU is the default. For supported CUDA environments use `--device cuda` and set `CUBLAS_WORKSPACE_CONFIG=:4096:8` before starting Python.
 
 ```bash
 python -m hrc.train --data "$INPUTS" --config configs/benchmark.json --output "$WORK/benchmark"
@@ -103,7 +103,7 @@ Confusion rows are true classes, columns are predictions. The order is Continue,
 
 ### Run a whole matrix or one model
 
-The commands above use the original training and single-checkpoint entry points. The combined entry point below also evaluates every run from a recipe. For a single model, save a copy of the JSON recipe with only one item in `variants` and the desired seeds. Use that same file for both commands. For the auxiliary wrist study use `configs/pose_ablation.json`. To compare [three ways of selecting an object](RESEARCH_PLAN.md#object-selection-comparison) use `configs/instance_ablation.json`. Choose a fresh run and evaluation folder for each recipe. Full experiments remain pending approval.
+The commands above use the original training and single-checkpoint entry points. The combined entry point below also evaluates every run from a recipe. For a single model, save a copy of the JSON recipe with only one item in `variants` and the desired seeds. Use that same file for both commands. For the auxiliary wrist study use `configs/pose_ablation.json`. To compare [three ways of selecting an object](RESEARCH_PLAN.md#object-selection-comparison) use `configs/instance_ablation.json`. Choose a fresh run and evaluation folder for each recipe. For the two-sided run, pass the validation assignment to the training command as described above.
 
 ```bash
 RECIPE=configs/benchmark.json
@@ -142,7 +142,19 @@ export INPUTS RUNS="$WORK/full-matrix" RECIPE=configs/benchmark.json
 sbatch --output="$WORK/hrc-%A-%a.log" configs/tcml.sbatch
 ```
 
-Use a persistent private shared directory for `WORK` on TCML. For the sensitivity study pass the validation flag and absolute file path after the script name. Check the queue before requesting a full allocation. The tested script has no automatic submission step.
+Use a persistent private shared directory for `WORK` on TCML. For the first full run we used the same training script on three NVIDIA L40S GPUs, one per seed, with the archived container and the two-sided assignment. Use the following submission in place of the historical one above. Generate the split file first and export the environment variables above. Evaluate once all three tasks succeed.
+
+```bash
+export INPUTS ARIA_CONTAINER RUNS="$WORK/full-matrix" RECIPE=configs/benchmark.json
+sbatch --partition=L40Sday --output="$WORK/hrc-%A-%a.log" configs/tcml.sbatch \
+  --validation-people "$WORK/sensitivity.json"
+# After training, in the same container environment on an allocated GPU
+singularity exec --nv --cleanenv "$ARIA_CONTAINER" python3 -B -m hrc.benchmark evaluate \
+  --data "$INPUTS" --runs "$RUNS" --config "$RECIPE" --split validation \
+  --device cuda --output "$WORK/validation-report"
+```
+
+Check the queue before requesting a full allocation. The tested script has no automatic submission step.
 
 ## Weights and demonstration
 
