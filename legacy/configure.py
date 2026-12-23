@@ -23,6 +23,9 @@ def resolve_config(template, descriptor_path, master_dir, seed):
         raise ValueError(
             "Expected the locked causal dataset_manifest.csv. A review inventory cannot drive legacy training."
         )
+    config["data"]["dataset_contract"]["expected_source_content_fingerprint"] = descriptor[
+        "source_content_fingerprint"
+    ]
     config["data"]["master_dir"] = str(master_dir)
     config["data"]["manifest_filter"]["path"] = str(manifest_path)
     for split in ("validation", "test"):

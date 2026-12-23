@@ -34,3 +34,18 @@ python legacy/Training/train_residual.py --config "$THESIS_RUN/config.json" \
 ```
 
 The recipes use the original hyperparameters. The configure step inserts the verified split and the local paths. The original loader checks the selected recordings and alignment. The adaptation and older demo checkpoints have their own training provenance and can be loaded with the same model implementation.
+
+## Replay a selected thesis checkpoint
+
+The training loader in this folder imports pandas. Install `pandas==2.3.3` in the base environment for CPU checks, or use the historical training environment above. The current configurator checks the original manifest digest. The trainer also checks the combined fingerprint of the manifest and all 214 master CSVs. An older local review inventory with `valid_with_warnings` rows cannot replace the frozen training manifest.
+
+For the supplied final seed 44 terminal model use the following command after defining the variables above. It rebuilds the same dataset, checks the checkpoint digest and feature schema, fits normalization and loss scales on train and evaluates a fixed model. It never updates network weights.
+
+```bash
+python legacy/evaluate.py --model terminal --seed 44 --split validation \
+  --descriptor "$THESIS_DATA/Training/datasets/$TAG.json" \
+  --master-dir "$THESIS_DATA/Data_collection/master_datasets" \
+  --checkpoint weights/thesis-terminal/seed44.pt --output "$THESIS_RUN/replay.json"
+```
+
+Use `--split test` only for the frozen historical comparison. The legacy loader constructs all splits together even when only validation is scored. This evaluator accepts the six selected historical primary hashes. Five files remain in the external archive. New retraining runs have their own digests and metrics. The legacy evaluator was exercised with the real terminal weights and synthetic batches. Full historical replay still requires the restricted masters. I haven't demonstrated bitwise reproducibility of retraining.
