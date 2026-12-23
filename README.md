@@ -6,13 +6,14 @@ The models look at about two seconds of observations. They use gaze, head motion
 
 ## Run a small example
 
-The easiest way to try the repo is to run it on synthetic data. This takes one small training step per model and works on a CPU with Python 3.10. Run these commands from the repository folder.
+After cloning the private repository with `git clone https://github.com/DerSandmanHD/hrc-intention-benchmark.git`, run `cd hrc-intention-benchmark`. The easiest way to try the repo is to run it on synthetic data. This takes one small training step per model and works on a CPU with Python 3.10. Run these commands from the repository folder.
 
 ```bash
 python3.10 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
 python -m unittest discover -s tests -v
+python -m hrc.verify_weights
 WORK="$(mktemp -d)"
 python -m hrc.preprocess.fixture --output "$WORK/data"
 python -m hrc.train --config configs/smoke.json --data "$WORK/data" --output "$WORK/runs"
@@ -26,7 +27,7 @@ Open the local address printed by the last command to see the predictions and th
 
 ## Train or reproduce a run
 
-To train on the study recordings, get the prepared data folder from the project data custodian. It contains `manifest.json` and the NPZ files it refers to. The benchmark configuration uses the same participant split and training settings for all seven models. The guide explains how to prepare the data from the archived sources, train, and evaluate a saved checkpoint. [Training and reproduction guide](REPRODUCTION.md)
+I keep the recordings and derived features outside GitHub. If you have the original recordings and reviews, start with the [two-recording check](REPRODUCTION.md#directly-from-the-glasses-recordings). To use the historical inputs, get the prepared folder from the project data custodian. It contains `manifest.json` and the NPZ files it refers to. The benchmark configuration uses the same participant split and training settings for all seven models. I use [one command for training and evaluation](REPRODUCTION.md#run-a-whole-matrix-or-one-model) to compare the models and generate tables. [Training and reproduction guide](REPRODUCTION.md)
 
 For the **joint intention, object and hand pilot**, the checkpoint is already in this repo. To evaluate its original scores, use the matching input manifest and NPZ files. The **original thesis models** have their training code, two main training recipes and the available saved checkpoints here too. [Saved weights](weights/README.md) · [Original thesis models](legacy/README.md)
 
@@ -42,6 +43,6 @@ For the **joint intention, object and hand pilot**, the checkpoint is already in
 
 ## Current status
 
-I've checked the training and evaluation pipeline on synthetic data and tried the new inference code on an Aria recording. The full benchmark on the real dataset, live tests with the glasses, and the robot study are still ahead.
+I ran all seven models on a small training sample from one Aria recording and checked the saved models on a second recording. I also ran a short YOLO replay with the pilot weights. These checks tell me that the code runs. I still need the full experiment to compare the models. The full benchmark on the real dataset, live tests with the glasses, and the robot study are still ahead.
 
-The original dataset has 214 recordings from 25 people. The validation split only has right-hand receiving examples. The target object is visible in 60.9% of annotated Fetch windows in the test split, and the 50 extra recordings without object markers still need target labels. The research plan explains how I account for these limits and what I want to test next. [Research plan](RESEARCH_PLAN.md)
+The original dataset has 214 recordings from 25 people. The original validation split only has right-hand receiving examples, so I added a [second split](REPRODUCTION.md#choose-a-validation-split) that includes both hands. The target object is visible in 60.9% of annotated Fetch windows in the test split, and the 50 extra recordings without object markers still need target labels. The research plan explains how I account for these limits and what I want to test next. [Research plan](RESEARCH_PLAN.md)

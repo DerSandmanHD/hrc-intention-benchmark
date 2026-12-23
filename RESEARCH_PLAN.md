@@ -109,20 +109,64 @@ The primary loss sums phase negative log-likelihood and the mean of each eligibl
 4. For a robot pilot, verify fixations, tag placement and current wrist transforms. Measure sensing, inference, communication and planning separately. Log false offers, wrong objects and hands, aborts, task completion and time to transfer. Require approved study procedures and a separate validated controller before the first physical trial.
 5. For the later user study, counterbalance explicit request, gaze-based selection and the frozen learned system within participant. Hold task layout distributions, physical controller and confirmation policy constant. Record comfort and perceived control after each condition. Estimate sample size from pilot variability and a declared minimum meaningful change. Analyze paired differences with participants as the unit.
 
-## Related datasets
+## Additional dataset checks and ablations
 
-| Study | Scale and task | Comparison to our question |
-| --- | --- | --- |
-| [MoGaze](https://humans-to-robots-motion.github.io/mogaze/) | 1,627 pick/place actions with gaze, body and object motion | Motivates a nearest-gaze baseline and evaluation by target visibility. |
-| [HoloAssist](https://arxiv.org/abs/2309.17024) | 166 hours of egocentric human collaboration, 350 instructor–performer pairs | Compares intervention prediction and hand forecasting with our phase and receiving-side labels. |
-| [FACT HRC](https://arxiv.org/abs/2301.02938) | 20 people in a Wizard-of-Oz study of robot-assisted craft tasks | Relevant to real handover timing and social cues. Our first stage measures perception on recorded tasks. |
-| [Bimanual handovers](https://doi.org/10.1016/j.dib.2023.109277) | 12 pairs, 240 bimanual and 120 unimanual trials with RGB-D and motion capture | Offers transfer-phase and object trajectory references. Our two-sided classifier assumes one receiving hand. |
+The 244 review rows contain 214 selected keys. Their manually supplied or automatically retained times are strictly ordered and agree with the local inventory. The review CSV matches the frozen digest. The local inventory is older than the training manifest. The 214 target counts in marker order 6 through 14 are 12, 35, 18, 20, 27, 33, 25, 14 and 30. The review decision field is blank in 75 selected rows. All 214 confidence fields say certain. Read the underlying instructions and recheck a stratified sample across every marker and side before claiming annotation accuracy.
 
-The contribution to test is joint prediction from wearable observations with explicit visibility accounting. Different activities, viewpoints, scales and label meanings make direct cross-dataset score rankings inappropriate.
+The existing 50 marker-free sessions have tracking and hand labels for one wearer (30/10/10). They have zero target labels in either field. For the original recordings a marker identifies an instance in the scene. We have no verified marker-to-semantic-class dictionary. Keep object class, intended instance and observed centre in separate fields. A disappearing marker can mean occlusion or a detector failure. Visibility below means a marker was detected, not a human visibility judgment.
+
+Archived coverage by split, in percent of all sampled ticks, and endpoint support by phase follow. These values come from the historical extraction, independent of the two-recording native test.
+
+| Split | RGB | Gaze | Anchored VIO | Wrist L / R | Continue / Fetch / Handover windows |
+| --- | ---: | ---: | ---: | ---: | --- |
+| Train | 99.9 | 92.9 | 91.8 | 86.6 / 85.6 | 29,439 / 9,758 / 11,337 |
+| Validation | 100 | 95.9 | 93.0 | 88.9 / 90.2 | 4,490 / 998 / 1,088 |
+| Test | 100 | 94.8 | 97.5 | 95.7 / 89.3 | 5,155 / 1,150 / 1,015 |
+
+Only 7 of 25 wearers have examples on both sides. A wearer-specific strategy could imitate successful hand recognition. The separate sensitivity split holds out three development wearers, requiring at least two with left labels and minimizing deviation from development side proportions by recording count. This gives train 58 left and 107 right, validation 9 left and 17 right, and the same 23 test recordings. Selection uses development labels only. Report support again after window filtering. Compare constant-right and majority-training-class baselines. Do not select the partition by model performance.
+
+**Leakage checks.** Input generation on the native path starts at the first RGB exposure. The reviewed commands and target are read into labels after candidate and sensor extraction. The older pilot starts at the master clock and can have different context near START. Missing target candidates receive no gradient. All candidate centres have shared weights. No timestamp, marker identity, annotation or target-dependent crop enters the network. A recording-wide confidence flag filters supervision. The auxiliary +1 s target is used only in the training loss. Keep hash and split checks, review label perturbations and shuffled slot order, and inspect marker layout and visual shortcuts on the complete cohort. Unmeasured shortcuts in the raw scenes remain an open risk.
+
+| Priority | Paired question | Control and comparison | Additional fits |
+| --- | --- | --- | ---: |
+| 1 | Does appearance help? Does fusion help? | Vanilla vs additive CLIP, then modality gating and cross-attention vs additive, temporal/channel vs vanilla | 0 beyond matrix |
+| 1 | Does future translation supervision help? | Additive CLIP with no readout vs training-only +1 s readout at 0.1 and 1. Compare paired changes in both F1 scores. A head disconnected from the loss has no training signal. | 6 with shared zero |
+| 2 | How much does gaze explain? | Nearest valid gaze, uniform choice, then drop gaze with all four channels and validity removed | 3 |
+| 2 | Which measured signals matter? | Remove wrist position (both uv and xyz), orientation (both quaternions), or VIO input in turn. Keep tracking calibration fixed. | 9 |
+| 2 | Do object positions improve context? | Remove pooled positions from the encoder and retain final candidate coordinates only for scoring. For a strict no-position model evaluate phase and hand alone. | 6 |
+| 3 | Is joint learning beneficial? | Train phase, object and hand separately with identical per-task eligibility. Predeclare a task-specific validation criterion for each pair including its joint control. | 9 plus matched selections |
+| 3 | Which instance scorer helps? | Shared dot product vs explicit gaze-relative scorer vs attention over visible candidates, with the same encoder. The existing CLIP cross-attention concerns scene fusion. | 6 |
+
+The last four comparisons are proposals. Add no tuning to the primary matrix. For a tuning study allocate equal validation-only trials and fix the search space before any test evaluation. For each predeclared hypothesis report effect sizes, apply Holm correction across its comparison family, and reserve confirmatory inference for independent users. With three wearers the smallest two-sided exact sign-flip p-value is 0.25.
+
+## Related datasets and contribution
+
+All rows concern real recordings. Units differ across studies. “Unverified” means we have no reliable figure or annotation for that field in the cited material.
+
+| Dataset | People, recordings and duration | View, modalities and gaze | Intention, objects and hands | Robot and access |
+| --- | --- | --- | --- | --- |
+| This study | 25, 214 recordings, about 2.05 h of sampled timelines at 10 Hz | Egocentric Aria RGB, gaze, VIO, wrist pose, marker centres | Three phases, reviewed target marker and receiving side | Robot-frame reference, deployment pending. Controlled access |
+| [MoGaze paper](https://arxiv.org/pdf/2011.11552) and [data](https://humans-to-robots-motion.github.io/mogaze/) | 7, 1,627 pick/place actions, 180 min | External motion capture plus wearable gaze for six wearers | Action segments, object motion and full-body movement, goal inference | Human manipulation, downloadable |
+| [EGTEA Gaze+](https://cbs.ic.gatech.edu/fpv/) | 32, 86 sessions, 28 h | Egocentric cooking video, sound and gaze | Action segments, manipulated objects and sampled hand masks | Human cooking, project downloads |
+| [HoloAssist](https://arxiv.org/pdf/2309.17024) | 222, 2,221 sessions, 166 h | Egocentric RGB-D, head pose, gaze, audio, IMU, 3D hands | Actions and verbal guidance, intervention and hand forecasting | Human instructor and performer, project release |
+| [FACT HRC](https://arxiv.org/abs/2301.02938) and [data record](https://researchdata.edu.au/fact-hrc-fact-creative-tasks/2286639/) | 20, session count and duration unverified | External camera feeds and robot state, direct gaze unverified | Craft handovers and social cues, upper-body keypoints, intended-instance label unverified | Teleoperated robot, processed data and supporting materials |
+| [Bimanual handovers](https://doi.org/10.1016/j.dib.2023.109277) | 12 pairs, 360 recordings, duration unverified | External RGB-D and optical motion capture, gaze unreported | Three transfer phases, object pose, upper-body motion, uni/bimanual trials | Human to human, [Zenodo](https://doi.org/10.5281/zenodo.7767535) |
+
+[Ego4D](https://openaccess.thecvf.com/content/CVPR2022/papers/Grauman_Ego4D_Around_the_World_in_3000_Hours_of_Egocentric_Video_CVPR_2022_paper.pdf) already studies egocentric hand and interaction forecasting. MoGaze motivates the gaze baseline and HoloAssist covers interactive intervention. Neither attention layers nor a seven-model ranking alone establish novelty. The defensible question is whether temporal multimodal context adds information beyond gaze for **joint phase and applicable argument prediction** when target coverage varies. A small, restricted dataset needs reproducible evaluation, independent annotation checks and clear limitations. A deployment contribution needs measured timing and human outcomes.
+
+## Proposed robot study
+
+Primary hypothesis: the frozen learned policy increases the proportion of correct, intervention-free transfers over nearest gaze. A correct transfer uses the instructed instance and side within a preregistered timeout, without correction or abort. Compare explicit request as a reference. Secondary hypotheses concern shorter completion time and reduced workload without lower reported trust.
+
+After ethics review, informed consent and independent robot safety approval, run a small feasibility pilot with new users. Pretest calibration and stopping procedures. Use randomized within-person blocks in the six possible orders, the same controller, confirmation rules, object positions and balanced receiving sides. Include familiarization, breaks, ambiguous layouts and a debrief. Confirm each target independently from the instruction. A proposed 12 scored trials per condition gives 36 per person. Stop for withdrawal, tracking loss or any unsafe condition. Log reasons and keep unsuccessful trials in the primary denominator.
+
+Illustrative planning with a 10 percentage point minimum meaningful paired improvement, SD 0.20 of participant differences, two-sided alpha .05 and 80% power gives about 32 completers by normal approximation. Round to 36 for six balanced orders and budget 42 recruits allowing attrition. Recalculate from pilot variability with a repeated-trial simulation before recruitment. The historical 25 wearers do not establish this power.
+
+Report participant-paired differences with intervals, then model success using a logistic mixed model with condition, order and side, participant and object effects. Analyze time to completion including timeouts as censored trials. Record object and hand accuracy separately, intervention rate, false offers, aborts, sensing-to-display latency and response time. Collect NASA-TLX workload, a prespecified trust scale and satisfaction after each block. Treat secondary contrasts as exploratory with multiplicity correction. Separate consent records and study IDs, minimize retained video and audio, set access and deletion rules with the institution before recording.
 
 ## Schedule and resources
 
-The working year is 2027. The discussed targets are 1 March for IROS and 31 March for RO-MAN. [IEEE PaperCept](https://ras.papercept.net/conferences/scripts/start.pl) lists **7 March** for initial RO-MAN full manuscripts when checked on 14 December. Treat 1 March as an internal IROS target pending confirmation. Verify each call and choose one venue before submission.
+The [IEEE RAS calendar](https://www.ieee-ras.org/events/category/important-dates/2027-03/) lists IROS paper submission on **1 March 2027**. The [RO-MAN call](https://ro-man2027.ca/call-for-papers/) requires a full paper on **5 March 2027 at 23:59:59 EST**. Only timely submissions may be revised until **19 March**. This supersedes the earlier 7 March planning note. Our original 31 March target is too late. Choose one venue and check anonymization and submission policies before uploading.
 
 - December — agree on Fetch semantics and annotation rules, verify restricted inputs, freeze the code and data interfaces.
 - January — after approval, run the matched benchmark and pose ablation, review missed targets, audit split support and uncertainty.
@@ -137,3 +181,10 @@ Reuse frozen CLIP features. Historical accounting records about 23 min for extra
 The synthetic checks exercise all seven models and all three auxiliary weights. They also cover missing observations, endpoint alignment, participant overlap, label perturbation, candidate permutations, checkpoint replay and stream timing. The archived full pilot agrees with the original implementation to within 0.000001 on 24 synthetic windows. A short training-recording VRS replay yielded 14 decisions with detector boxes and measured hand joints after anchoring. These are integration checks only.
 
 A fresh review join confirms the label counts above. The only locally present original master report predates the required schema and disagrees with the current review. Use the verified cluster snapshot. Full source extraction, detector accuracy, a visually inspected live dashboard, hardware timing, physical trials and the full comparison remain outstanding.
+
+
+### Checks after implementation
+
+Native extraction from one training and one validation VRS produced byte-identical manifests, NPZ files and coverage on two passes. All seven architectures and three auxiliary settings (including the repeated control) ran with a shared 32-window training sample and one update each. Independent validation reproduced their recorded metrics. These checks cover execution and data flow. They cannot establish accuracy, sensor quality across all wearers, or generalization. The training sample has examples for each supervised head.
+
+A separate replay exercised YOLO, gaze, measured wrists and both quality states. Receiver construction with SDK 2.5.1 succeeded without starting a stream. The local dashboard started. Visual inspection, live hardware timing and robot testing are pending. The legacy evaluator ran on synthetic batches with the actual terminal checkpoint. The older local manifest fails the new preflight as intended. A full historical rerun requires the restricted source snapshot. Direct TCML access on the documented SSH routes timed out, so the Slurm script has only been checked locally.

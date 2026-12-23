@@ -6,7 +6,7 @@ Run commands from the repository root in the environment created in the [quick s
 
 **Prepared inputs.** Obtain the restricted December joint pilot `inputs/` directory, including the original `manifest.json` and every referenced NPZ, through the study custodian. Define `INPUTS` as its path and `WORK` as a new, private working directory. Skip extraction if using that package. Python needs only the base requirements for fitting, evaluation and archive replay.
 
-**Extraction from the frozen sources.** Set `ROOT` to an approved read-only copy of the complete thesis study tree and `WORK` to an empty writable directory outside it. The inputs are the selected original VRS, causal masters and reports, calibrated marker CSVs, frozen 5 Hz CLIP caches, reviewed annotations, dataset descriptor, sampling audit and artifact lock. This release begins at those upstream products. It does not rerun MPS, speech annotation or historical CLIP cache generation. A code-only checkout or a folder of videos is insufficient.
+**Extraction from the frozen sources.** Set `ROOT` to an approved read-only copy of the complete thesis study tree and `WORK` to an empty writable directory outside it. The inputs are the selected original VRS, causal masters and reports, calibrated marker CSVs, frozen 5 Hz CLIP caches, reviewed annotations, dataset descriptor, sampling audit and artifact lock. This historical path begins at those upstream products. It does not rerun MPS, speech annotation or historical CLIP cache generation. A code-only checkout or a folder of videos is insufficient.
 
 ```bash
 python -m pip install -r requirements-aria.txt
@@ -26,12 +26,50 @@ python -m hrc.preprocess.marker_free --root "$ROOT/Data_collection/object_marker
   --output "$WORK/marker_free.json"
 ```
 
+### Directly from the glasses recordings
+
+I added this path so we can build a new benchmark without the historical master CSVs or CLIP caches. It uses the two frozen cohort files and a review CSV under `ROOT`:
+
+- `Training/datasets/dataset_v3_causal_20260815_n214_5d136a34.json`
+- `Training/reports/dataset_v3_causal_20260815_n214_5d136a34/sampling_window_audit_v1/sampling_by_sequence.csv`
+- `Data_collection/manual_timestamp_review.csv`
+
+The input folders contain `<sequence_id>.vrs` files with camera-rgb, mic, eyegaze, handtracking, high-frequency VIO and calibration. Only the mic clock is used. Set `ROOT` and the [CLIP path](#weights-and-demonstration) first. Use a new private directory with enough free space for the output and add repeated `--vrs-dir` arguments for separate recording folders. Each key must resolve to one file. No video or data files belong in Git.
+
+```bash
+umask 077
+WORK="$(mktemp -d)"
+python -m pip install -r requirements-aria.txt
+python -m hrc.preprocess.native --root "$ROOT" --vrs-dir "$ROOT/Data_collection/Data_vrs" \
+  --clip "$CLIP" --smoke --output "$WORK/native-check"
+python -m hrc.benchmark train --config configs/smoke.json --data "$WORK/native-check" \
+  --output "$WORK/check-runs"
+python -m hrc.benchmark evaluate --config configs/smoke.json --data "$WORK/native-check" \
+  --runs "$WORK/check-runs" --split validation --output "$WORK/check-report"
+```
+
+The check requires at least one train and one validation recording. It takes the first available sorted key per split. It never uses a test recording. It permits one epoch on at most 32 training windows with one seed. Omit `--smoke` and use a new output directory to extract all 214 recordings. Set `INPUTS` to that directory. Check `coverage.json` before using it. Missing tracking values are zero with explicit validity channels. Confirm side and target counts, phase support and missing streams. Repeat the check in another empty directory and compare outputs with `diff -qr`.
+
+The native path computes ticks from the first RGB exposure. It encodes the most recent image at roughly 5 Hz, retains the actual capture time and reuses embeddings for at most 250 ms. It detects 4×4 ArUco markers 6–14 in the original RGB image. Intersecting the marker diagonals gives a normalized position proxy. Duplicate IDs in a frame are suppressed. Calibration uses AprilTag 0. Phase labels use audio-device start plus the reviewed seconds, with nonempty manual times taking precedence over automatic times. Features are computed independently before the review is applied. Every selected VRS digest is recorded for repeat runs. Check original recording identities against the study archive before publication.
+
+These are new inputs. The old pilot uses a different tick origin and calibrated marker projection. Keep the two manifests separate and use the original inputs to replay the old pilot scores.
+
+### Choose a validation split
+
+The default is historical. Generate the optional sensitivity assignment from the frozen reviews and descriptor. It keeps whole wearers together and preserves the test split.
+
+```bash
+python -m hrc.preprocess.split --root "$ROOT" --output "$WORK/sensitivity.json"
+```
+
+Use `--validation-people "$WORK/sensitivity.json"` on **training** with a full dataset. Evaluation restores the same assignment from the checkpoint. The file contains sorted development participant indices, verified by digest. Keep it private. See the [split counts](RESEARCH_PLAN.md#additional-dataset-checks-and-ablations).
+
 ### Data contract
 
 - Each archive uses the [ordered schema](hrc/protocol.py). A history covers 20 ticks at 10 Hz. Its first and last samples are 1.9 s apart. The endpoint determines eligibility. No window crosses recordings.
 - RGB is a frozen 512-D ViT-B/32 embedding and validity flag. Only the latest device-time exposure at or before the tick is used, at most 250 ms old. Tracking uses the latest RGB exposure within 50 ms, then the latest sensor packets at or before that exposure within 50 ms. Native image coordinates are normalized by width and height, with u right and v down.
 - The 36 channels contain gaze uv, validity and table fallback, device pose and validity, then each wrist's confidence, uv and validity, xyz, quaternion and robot-frame validity. Positions are metres. Quaternion order is xyzw. The first eight observations of the 10 cm AprilTag 0 anchor the VIO session starting at the eighth exposure. Verify the table-plane assumption for depth fallback.
-- Nine padded slots represent ArUco IDs 6–14 as projected marker origins. Each token contains only uv and validity. The target slot comes from the reviewed ID in the master report. Its coordinates are read from the selected observation. A missing target contributes no selection gradient. Empty candidate sets yield no selection.
+- Nine padded slots represent ArUco IDs 6–14. The frozen path uses projected marker origins. Each token contains only uv and validity. The target slot comes from the reviewed ID in the master report or review CSV. Its coordinates are read from the selected observation. A missing target contributes no selection gradient. Empty candidate sets yield no selection.
 - Continue covers START up to SECOND, Fetch covers SECOND through DONE and Handover starts at THIRD. The unlabelled gap can supply context. Only certain annotations supervise learning. Hand side is scored on true Handover. The default object scope is true Fetch. Use `fetch-handover` in a separate config only if identity during Handover has been confirmed.
 - The model receives only `rgb`, `rgb_valid`, `sensor` and `candidates`. The loader checks a digest of all recording–person–split assignments, rejects duplicate archives and overlapping participants, and checks hashes for the opened split. No global PCA or standardization is fitted. The model predicts only at the last tick, so attention may span the observed history.
 
@@ -50,6 +88,38 @@ python -m hrc.evaluate --data "$INPUTS" --checkpoint "$MODEL" \
 Each run directory contains `metrics.json` and `best.pt`. The matrix summary reports per-seed validation scores, means and sample SD, plus paired auxiliary-minus-zero differences when applicable. Training opens train and validation data only. Standalone evaluation uses the exact input manifest recorded in the checkpoint. Rebuilding an archive can change its hash. Keep the original package for replay or train a new checkpoint on the new manifest. Freeze models before running `--split test` with a fresh output filename for each selected run.
 
 Confusion rows are true classes, columns are predictions. The order is Continue, Fetch, Handover and left, right. An unsupported class contributes zero to fixed-class macro-F1. Undefined conditional rates are null. The object score divides correct selections by all eligible annotated windows. Candidate recall gives the ceiling. The visible-only subset, multiple-candidate subset, normalized image L2 error, uniform choice and nearest valid gaze provide context. Missing gaze counts as a baseline miss. Joint scores also require the correct phase. Per-person summaries use equal participant weights across defined scores and disclose denominators.
+
+### Run a whole matrix or one model
+
+The commands above use the original training and single-checkpoint entry points. The combined entry point below also evaluates every run from a recipe. For a single model, save a copy of the JSON recipe with only one item in `variants` and the desired seeds. Use that same file for both commands. For the auxiliary study use `configs/pose_ablation.json` and a separate run folder. Full experiments remain pending approval.
+
+```bash
+RECIPE=configs/benchmark.json
+RUNS="$WORK/matrix"
+python -m hrc.benchmark train --config "$RECIPE" --data "$INPUTS" --output "$RUNS"
+python -m hrc.benchmark evaluate --config "$RECIPE" --data "$INPUTS" \
+  --runs "$RUNS" --split validation --output "$WORK/validation-report"
+```
+
+The evaluator requires one matching checkpoint and training record per variant, seed and weight, with the same manifest, validation assignment, training environment and recipe. It checks the saved hashes. Use a new output folder and an explicit `--split test` only after freezing decisions. The batch command expects runs created by the current trainer. Use `hrc.evaluate` for the older joint pilot.
+
+- `report.json` contains raw confusion counts and supports, per-participant results in manifest order, seed summaries and timing. `summary.csv` and `scores.tex` give the tabular results. `joint.svg` shows participant means with intervals.
+- Intention accuracy, precision, recall and confusion use all labelled endpoints. Conditional hand accuracy scores known Handover sides. Hand balanced accuracy is the mean recall of both sides and is undefined when either is absent. Undefined precision or recall is null.
+- `joint_accuracy` requires the right phase and every applicable argument. Continue requires phase alone. Fetch requires the intended marker and Handover the receiving side. In the extended scope Handover requires both. Exclude missing annotations. Count known invisible targets as failures. `phase_and_object_accuracy` is end-to-end accuracy on annotated object windows. Visible centre error measures normalized distance to the annotated marker proxy, independent box-centre truth remains unavailable.
+- The matrix reports pooled means and sample SD over seeds. For intervals it averages seeds within wearer and bootstraps wearers 10,000 times. Paired differences use matching wearers and seeds against the no-pose additive CLIP reference, or the first configured condition if absent. Two-sided sign flips are exact for up to 12 participants and simulated beyond that. Intervals and tests need at least two eligible wearers. Treat raw p-values as exploratory and apply the planned family correction before inference.
+- `efficiency.csv` lists trainable model size, fit time including validation, peak allocated CUDA bytes and forward-only timing. Timing uses 10 warmups and 100 repetitions of the first batch-size-one input on the evaluation device. It excludes camera decoding, CLIP and YOLO. A CPU run leaves GPU memory empty.
+
+### TCML after approval
+
+The [Slurm recipe](configs/tcml.sbatch) follows the archived day partition layout. First verify the current partition and a CUDA-enabled Python 3.10 environment with the pinned packages on the cluster. Run the synthetic check and one approved profile there. Use absolute restricted input and output paths on shared storage. From a clean checkout, submit the array **instead of** the local training command. Each task trains one seed. When all three finish, point the batch evaluator at their common parent `RUNS`.
+
+```bash
+bash -n configs/tcml.sbatch
+export INPUTS RUNS RECIPE
+sbatch --output="$WORK/hrc-%A-%a.log" configs/tcml.sbatch
+```
+
+Use a persistent private shared directory for `WORK` on TCML. For the sensitivity study pass the validation flag and absolute file path after the script name. No jobs are submitted automatically. CUDA and queue availability still need a lab check.
 
 ## Weights and demonstration
 
@@ -89,3 +159,6 @@ The live worker drops queued packets older than 500 ms and resets history on a t
 YOLO supplies up to nine current boxes for apple, banana, bottle, cup and cell phone. The model scores each centre independently of its class name. A candidate index is local to one exposure. Recording-trained marker proxies and YOLO centres differ. The GUI shows conditional choices, raw class probabilities, observed wrists and available finger joints. Missing calibration leaves the 3D panel empty.
 
 For integration, consume the return value of `Predictor.step` at each synchronized tick. Before warm-up it returns `None`. Version 1 events contain device time in ns, source, phase distribution, conditional instance and uv, conditional hand, measured poses and validity through missing fields. Only local observations are emitted. The robot application must independently establish persistent instance identity, calibrated 3D localization, frame transforms, freshness and authorization for motion. No motion interface is connected here.
+
+
+The quality field is an observation advisory. It always sets `motion_allowed` to false. The GUI shows the forward-pass duration separately from callback age. The default 0.60 probability threshold is illustrative and uncalibrated. A missing frame, missing required sensor, low score, absent requested candidate or missing receiving wrist produces a hold reason. Live observations older than 500 ms are marked stale and disappear after one second. Treat silence and timeouts as a stop condition in any downstream consumer. Replay results are never a live command source.
