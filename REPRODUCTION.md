@@ -25,7 +25,7 @@ INPUTS="$WORK/inputs"
 "$FROZEN" -m hrc.preprocess.prepare --root "$ROOT" --output "$INPUTS" --require-pilot
 ```
 
-The pilot extraction requires **projectaria-tools 2.1.2**. The first reconstruction with version 2.3.0 changed gaze coordinates in all 214 recordings. Keep this environment separate from the current vision stack. `--require-pilot` checks the final manifest against the pilot hash. See `extraction.json` for the package versions and match status. Use the base environment for training and evaluation.
+The pilot extraction requires **projectaria-tools 2.1.2**. On TCML this reproduced all 214 NPZ files and the manifest byte for byte from the frozen sources. The first reconstruction with version 2.3.0 changed gaze coordinates in all 214 recordings. Keep this environment separate from the current vision stack. `--require-pilot` checks the final manifest against the pilot hash. See `extraction.json` for the package versions and match status. Use the base environment for training and evaluation.
 
 On TCML the lock is stored separately from the original study tree. Set `LOCK_DIR` to the controlled folder with `processed_artifacts.lock.json` and `processed_artifacts.lock.sha256`. Set `ROOT` to the study tree with `Training` and `Data_collection`. For parallel extraction use `--workers 6` with six allocated cores and set `OMP_NUM_THREADS=1` and `OPENBLAS_NUM_THREADS=1`. Each worker reads one recording. The manifest retains sorted order.
 
@@ -87,7 +87,7 @@ Use `--validation-people "$WORK/sensitivity.json"` on **training** with a full d
 
 ## Fit and evaluate
 
-The following full experiments are planned and require approval before launch. The two configurations share the zero-weight additive CLIP reference. Write results to different directories. CPU is the default. For supported CUDA environments use `--device cuda` and set `CUBLAS_WORKSPACE_CONFIG=:4096:8` before starting Python.
+The following full experiments are planned and require approval before launch. All three recipes include the additive CLIP Transformer with zero pose loss as a reference. Write results to different directories. CPU is the default. For supported CUDA environments use `--device cuda` and set `CUBLAS_WORKSPACE_CONFIG=:4096:8` before starting Python.
 
 ```bash
 python -m hrc.train --data "$INPUTS" --config configs/benchmark.json --output "$WORK/benchmark"
@@ -103,7 +103,7 @@ Confusion rows are true classes, columns are predictions. The order is Continue,
 
 ### Run a whole matrix or one model
 
-The commands above use the original training and single-checkpoint entry points. The combined entry point below also evaluates every run from a recipe. For a single model, save a copy of the JSON recipe with only one item in `variants` and the desired seeds. Use that same file for both commands. For the auxiliary study use `configs/pose_ablation.json` and a separate run folder. Full experiments remain pending approval.
+The commands above use the original training and single-checkpoint entry points. The combined entry point below also evaluates every run from a recipe. For a single model, save a copy of the JSON recipe with only one item in `variants` and the desired seeds. Use that same file for both commands. For the auxiliary wrist study use `configs/pose_ablation.json`. To compare [three ways of selecting an object](RESEARCH_PLAN.md#object-selection-comparison) use `configs/instance_ablation.json`. Choose a fresh run and evaluation folder for each recipe. Full experiments remain pending approval.
 
 ```bash
 RECIPE=configs/benchmark.json

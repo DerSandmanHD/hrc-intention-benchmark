@@ -137,9 +137,21 @@ Only 7 of 25 wearers have examples on both sides. A wearer-specific strategy cou
 | 2 | Which measured signals matter? | Remove wrist position (both uv and xyz), orientation (both quaternions), or VIO input in turn. Keep tracking calibration fixed. | 9 |
 | 2 | Do object positions improve context? | Remove pooled positions from the encoder and retain final candidate coordinates only for scoring. For a strict no-position model evaluate phase and hand alone. | 6 |
 | 3 | Is joint learning beneficial? | Train phase, object and hand separately with identical per-task eligibility. Predeclare a task-specific validation criterion for each pair including its joint control. | 9 plus matched selections |
-| 3 | Which instance scorer helps? | Shared dot product vs explicit gaze-relative scorer vs attention over visible candidates, with the same encoder. The existing CLIP cross-attention concerns scene fusion. | 6 |
+| 3 | Which instance scorer helps? | Compare the three [instance heads](#object-selection-comparison) on the additive CLIP Transformer. | 6 with shared reference |
 
-The signal, context, single-task and candidate-scorer ablations are proposals. Add no tuning to the primary matrix. For a tuning study allocate equal validation-only trials and fix the search space before any test evaluation. For each predeclared hypothesis report effect sizes, apply Holm correction across its comparison family, and reserve confirmatory inference for independent users. With three wearers the smallest two-sided exact sign-flip p-value is 0.25.
+The signal, context and single-task ablations are proposals. Add no tuning to the primary matrix. For a tuning study allocate equal validation-only trials and fix the search space before any test evaluation. For each predeclared hypothesis report effect sizes, apply Holm correction across its comparison family, and reserve confirmatory inference for independent users. With three wearers the smallest two-sided exact sign-flip p-value is 0.25.
+
+### Object selection comparison
+
+The [instance recipe](configs/instance_ablation.json) isolates the scoring head. Each condition starts with the same encoder weights for a given seed. All three use a masked softmax over current centres, share parameters across slots and return the selected centre. A missing target remains a miss in all-target evaluation even if another instance is present. With no visible candidates the output is empty. The phase determines whether an object is relevant.
+
+| Head | How it ranks visible instances | Main limitation | Total parameters |
+| --- | --- | --- | ---: |
+| `clip_transformer` | One history query scores each current centre by scaled dot-product attention | Gaze alignment must be learned implicitly | 51,606 |
+| `clip_relative` | Add a shared MLP score using the signed centre offset from current gaze and squared distance. Disable the term when gaze is missing. | Looking at a distractor may bias selection | 51,846 |
+| `clip_instance` | Each current centre queries all 20 encoded history ticks with four-head cross-attention before scoring | Extra capacity and compute, no explicit identity tracking | 61,014 |
+
+The main benchmark’s `clip_cross` fuses scene features with sensor history. Here the query is a candidate centre. Compare with nearest gaze and uniform choice, report all-target and visible-only top-1, and isolate multi-candidate cases. Review failures with missing gaze and repeated classes when independent labels exist. The two extra heads cost another six fits if the reference is reused. The standalone recipe repeats the reference, so budget nine fits. None can recover the location of an absent target from the candidate list.
 
 ## Related datasets and contribution
 
@@ -168,7 +180,7 @@ Report participant-paired differences with intervals, then model success using a
 
 ## Schedule and resources
 
-The [IEEE RAS calendar](https://www.ieee-ras.org/events/category/important-dates/2027-03/) lists IROS paper submission on **1 March 2027**. The [RO-MAN call](https://ro-man2027.ca/call-for-papers/) requires a full paper on **5 March 2027 at 23:59:59 EST**. Only timely submissions may be revised until **19 March**. This supersedes the earlier 7 March planning note. Our original 31 March target is too late. Choose one venue and check anonymization and submission policies before uploading.
+The [IEEE RAS calendar](https://www.ieee-ras.org/event/2027-ieee-rsj-international-conference-on-intelligent-robots-and-systems-iros-70525/) lists IROS paper submission on **1 March 2027**. The [RO-MAN call](https://ro-man2027.ca/call-for-papers/) requires a full paper on **5 March 2027 at 23:59:59 EST**. Only timely submissions may be revised until **19 March**. This supersedes the earlier 7 March planning note. Our original 31 March target is too late. Choose one venue and check anonymization and submission policies before uploading.
 
 - December — agree on Fetch semantics and annotation rules, verify restricted inputs, freeze the code and data interfaces.
 - January — after approval, run the matched benchmark and pose ablation, review missed targets, audit split support and uncertainty.
@@ -177,17 +189,15 @@ The [IEEE RAS calendar](https://www.ieee-ras.org/events/category/important-dates
 
 Reuse frozen CLIP features. Historical accounting records about 23 min for extraction and 69 s for nine two-epoch baseline pilots on two CPU cores. The matrix has 21 runs with about 21.2 million training-window presentations. The auxiliary study adds nine runs with about 9.1 million presentations, including three repeated zero-weight references. A linear extrapolation using total training and validation examples suggests roughly 4 hours wall time on two cores. Scaling by training examples alone gives about 16 hours. These are planning scenarios, sensitive to the higher channel-attention cost and the different training-to-validation ratio. Profile one approved pilot before scheduling the matrix. Reserve at least 8 GB RAM for data processing, separate space for the 68 GB raw recording set plus masters and caches, and one optional GPU for online vision. Exact costs require measurement.
 
-
 ## Verification on the compact release
 
 The synthetic checks exercise all seven models and all three auxiliary weights. They also cover missing observations, endpoint alignment, participant overlap, label perturbation, candidate permutations, checkpoint replay and stream timing. The archived full pilot agrees with the original implementation to within 0.000001 on 24 synthetic windows. A short training-recording VRS replay yielded 14 decisions with detector boxes and measured hand joints after anchoring. These are integration checks only.
 
 A fresh review join confirms the label counts above. The only locally present original master report predates the required schema and disagrees with the current review. Use the verified cluster snapshot. Detector accuracy, live hardware timing, physical trials and the full comparison remain outstanding.
 
-
 ### Checks after implementation
 
-Native extraction from one training and one validation VRS produced byte-identical manifests, NPZ files and coverage on two passes. All seven architectures and three auxiliary settings (including the repeated control) ran with a shared 32-window training sample and one update each. Independent validation reproduced their recorded metrics. These checks cover execution and data flow. They cannot establish accuracy, sensor quality across all wearers, or generalization. The training sample has examples for each supervised head.
+Native extraction from one training and one validation VRS produced byte-identical manifests, NPZ files and coverage on two passes. All seven architectures and three auxiliary settings (including the repeated control) ran with a shared 32-window training sample and one update each. Independent validation reproduced their recorded metrics. These checks cover execution and data flow. They cannot establish accuracy, sensor quality across all wearers, or generalization. The training sample has examples for each supervised head. In a separate one-update check on the same native sample, all three object selection heads reproduced all 25 validation fields after reloading their checkpoints.
 
 A separate replay exercised YOLO, gaze, measured wrists and both quality states. Receiver construction with SDK 2.5.1 succeeded without starting a stream. The local dashboard started. Visual inspection, live hardware timing and robot testing are pending. The older local manifest fails the new preflight as intended.
 
@@ -195,9 +205,12 @@ A separate replay exercised YOLO, gaze, measured wrists and both quality states.
 
 The seven new variants each ran one update with the same 32 training windows on a GTX 1080 Ti and scored 6,576 validation windows. The separate sensitivity check ran on CPU and included 9,061 validation windows with 471 left and 898 right Handover examples. Independently reloaded checkpoints reproduced the training-time validation metrics on each split. The Slurm template also launched one smoke task. No full training was performed.
 
+All 27 tests passed on TCML with the reconstructed inputs. For all 191 development recordings, we checked the midpoint history after changing labels and future features, then reversed the candidate order for all seven architectures and both extra instance heads. The phase and hand scores remained stable and object scores followed the permutation. A separate one-step CPU check of the three heads reproduced all 25 reported fields on 6,576 validation windows after reloading. These tests cover the specified leakage paths. Scene cues and annotation quality still need independent review.
+
 The GPU check used PyTorch 2.4.1+cu124 with the study container. Warm batch-one median forward times ranged from about 2.0 to 4.6 ms over the seven variants. Peak allocated training memory was below 90 MB in this brief check. These figures exclude the image encoders, CUDA context and display. They cannot establish sustained throughput or a full-epoch budget.
 
-
 **Historical replay.** For all six selected models, the archived model and training settings matched the resolved recipes. On the original validation split all six CPU receiving-side reports and five of six intention reports matched the archived CUDA metrics exactly. For fixed +1 s seed 43 one Fetch/Continue decision changed among 1,978 windows. The GPU replay matched all stored metrics for that seed. CPU differences in mean end-to-end pose error across the six checkpoints were under 0.0004 cm and 0.002 degrees. These checks cover saved weights and validation, with no new fit or test-set ranking.
+
+**Historical input reconstruction.** Using Aria Tools 2.1.2 on TCML with eight CPU workers, all 214 NPZ files and the manifest were byte-identical to the pilot archive. Coverage also matched. This reconstruction used the frozen masters, marker streams and CLIP caches. It proves input identity for this path only. Retraining has not been tested for bitwise identity.
 
 **Projection sensitivity.** Comparing complete feature rebuilds to the archived inputs exposed a version dependency. With Aria Tools 2.3.0 only the gaze coordinates changed. Maximum absolute differences were 0.00093 in normalized u and 0.00180 in v across 73,650 ticks. Marker candidates, coverage, label arrays and CLIP embeddings matched. For comparisons to the historical pilot, require Aria Tools 2.1.2 and check the full manifest. The direct VRS workflow with 2.3.0 defines a separate pipeline. Never combine both in one matrix.
