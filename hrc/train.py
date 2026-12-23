@@ -17,7 +17,7 @@ from torch.utils.data import DataLoader
 
 from .data import Windows, digest, manifest
 from .evaluate import evaluate
-from .model import VARIANTS, JointPredictor, objective
+from .model import INSTANCE_VARIANTS, VARIANTS, JointPredictor, objective
 
 
 def recipe(path):
@@ -26,7 +26,7 @@ def recipe(path):
         if not cfg[key] or len(set(cfg[key])) != len(cfg[key]):
             raise ValueError(f"Empty or duplicate {key}")
     if (
-        set(cfg["variants"]) - set(VARIANTS)
+        set(cfg["variants"]) - set(VARIANTS + INSTANCE_VARIANTS)
         or cfg["object_scope"] not in ("fetch", "fetch-handover")
         or cfg["width"] % 4
         or min(cfg[k] for k in ("epochs", "width", "batch_size", "lr")) <= 0

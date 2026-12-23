@@ -15,6 +15,8 @@ VARIANTS = (
     "clip_modality",
     "clip_cross",
 )
+# Optional instance heads share the additive CLIP Transformer backbone.
+INSTANCE_VARIANTS = ("clip_relative", "clip_instance")
 GROUPS = (slice(0, 4), slice(4, 12), slice(12, 24), slice(24, 36))
 
 
@@ -28,7 +30,7 @@ def transformer(width):
 class JointPredictor(nn.Module):
     def __init__(self, variant, width=48):
         super().__init__()
-        if variant not in (*VARIANTS, "learned"):
+        if variant not in (*VARIANTS, *INSTANCE_VARIANTS, "learned"):
             raise ValueError("Unknown architecture")
         self.variant = variant
         self.uses_rgb = variant.startswith("clip_") or variant == "learned"
@@ -65,6 +67,12 @@ class JointPredictor(nn.Module):
         if variant == "clip_cross":
             self.cross = nn.MultiheadAttention(width, 4, batch_first=True)
             self.norm = nn.LayerNorm(width)
+        if variant == "clip_relative":
+            self.relative = nn.Sequential(
+                nn.Linear(3, width), nn.GELU(), nn.Linear(width, 1, bias=False)
+            )
+        if variant == "clip_instance":
+            self.instance = nn.MultiheadAttention(width, 4, batch_first=True)
         if variant == "learned":
             # Strict inference compatibility with the archived pilot.
             self.refine = nn.Sequential(
@@ -135,7 +143,17 @@ class JointPredictor(nn.Module):
         root = self.help(z).log_softmax(-1)
         task = self.phase(z).log_softmax(-1)
         log_phase = torch.cat([root[:, :1], root[:, 1:] + task], dim=-1)
-        scores = (tokens[:, -1] * self.object_query(z).unsqueeze(1)).sum(-1) / z.shape[-1] ** 0.5
+        current = tokens[:, -1]
+        if self.variant == "clip_instance":
+            # Each centre queries the observed history, without any slot embedding.
+            context, _ = self.instance(current, seq, seq, need_weights=False)
+            current = current + context
+        scores = (current * self.object_query(z).unsqueeze(1)).sum(-1) / z.shape[-1] ** 0.5
+        if self.variant == "clip_relative":
+            offset = candidates[:, -1, :, :2] - sensor[:, -1, None, :2]
+            distance2 = offset.square().sum(-1, keepdim=True)
+            bias = self.relative(torch.cat([offset, distance2], -1)).squeeze(-1)
+            scores = scores + bias * sensor[:, -1, 2:3]
         visible = valid[:, -1]
         scores = scores.masked_fill(~visible, torch.finfo(scores.dtype).min)
         return {

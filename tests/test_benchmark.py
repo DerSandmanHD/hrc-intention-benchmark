@@ -16,7 +16,7 @@ from hrc.deployment.inference import (
 )
 from hrc.deployment.replay import dashboard
 from hrc.evaluate import evaluate, f1
-from hrc.model import VARIANTS, JointPredictor, decisions, decode, objective
+from hrc.model import INSTANCE_VARIANTS, VARIANTS, JointPredictor, decisions, decode, objective
 from hrc.preprocess.cache import causal_align
 from hrc.preprocess.fixture import generate
 from hrc.protocol import RGB_DIM, SENSORS, STEP_NS, WINDOW
@@ -39,7 +39,7 @@ class JointTests(unittest.TestCase):
         self.labels = torch.tensor([1, 1, 2]), torch.tensor([0, 1, 1]), torch.tensor([0, 1, 1])
 
     def test_all_variants_forward_backward_and_permutation(self):
-        for v in VARIANTS:
+        for v in VARIANTS + INSTANCE_VARIANTS:
             with self.subTest(v=v):
                 model = JointPredictor(v).eval()
                 out = model(*self.inputs)
@@ -60,8 +60,27 @@ class JointTests(unittest.TestCase):
                 torch.testing.assert_close(out["log_phase"], other["log_phase"])
                 torch.testing.assert_close(out["object"][:, order], other["object"])
 
+    def test_instance_heads_share_encoder_and_gate_missing_gaze(self):
+        sensor = self.sensor.clone()
+        sensor[:, -1, 2] = 0
+        args = self.rgb, self.mask, sensor, self.objects
+        torch.manual_seed(42)
+        control = JointPredictor("clip_transformer").eval()(*args)
+        for name in INSTANCE_VARIANTS:
+            torch.manual_seed(42)
+            model = JointPredictor(name).eval()
+            out = model(*args)
+            for key in ("hand", "log_phase", "hidden"):
+                torch.testing.assert_close(out[key], control[key])
+            if name == "clip_relative":
+                torch.testing.assert_close(out["object"], control["object"])
+            active = model(*self.inputs)
+            objective(active, *self.labels, "fetch").backward()
+            head = model.relative if name == "clip_relative" else model.instance
+            self.assertTrue(any(p.grad.abs().sum() > 0 for p in head.parameters()))
+
     def test_exact_rgb_contrast_and_empty_streams(self):
-        for v in VARIANTS:
+        for v in VARIANTS + INSTANCE_VARIANTS:
             model = JointPredictor(v).eval()
             baseline = model(*self.inputs)["log_phase"]
             changed = model(self.rgb + 3, *self.inputs[1:])["log_phase"]

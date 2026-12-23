@@ -8,7 +8,7 @@ import numpy as np
 import torch
 
 from hrc.data import Windows, digest, history, manifest, observations
-from hrc.model import VARIANTS, JointPredictor, load_model
+from hrc.model import INSTANCE_VARIANTS, VARIANTS, JointPredictor, load_model
 from hrc.protocol import FEATURES
 
 
@@ -46,7 +46,7 @@ class FrozenStudy(unittest.TestCase):
     def test_endpoint_inputs_and_order(self):
         torch.manual_seed(42)
         torch.set_num_threads(2)
-        models = [JointPredictor(name).eval() for name in VARIANTS]
+        models = [JointPredictor(name).eval() for name in VARIANTS + INSTANCE_VARIANTS]
         for row in self.rows:
             if row["split"] == "test":
                 continue
