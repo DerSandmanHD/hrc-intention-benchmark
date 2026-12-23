@@ -2,6 +2,34 @@
 
 **Decision for the paper.** Establish the dataset and a causal, subject-disjoint benchmark first. The strongest immediate test is whether temporal context improves target selection beyond looking at the candidate nearest to the gaze point. Treat robot execution and a controlled user study as a second stage.
 
+## Reproducibility audit and milestones · 23 December 2026
+
+Baseline reviewed before changes: GitHub main `5e598e0` and matching local HEAD. Fresh clone on macOS ARM, Python 3.10, separate venv. Both pip checks passed, 12 base tests plus 5 optional tests passed. The README fixture trained seven single batches, independent validation wrote JSON, all ten weight files passed digest/load/forward checks and replay returned 15 observations on a training VRS. No absolute workstation paths found in tracked source or recipes.
+
+| Component | Evidence at audit | Missing or at risk | Priority | Estimate |
+| --- | --- | --- | --- | --- |
+| Access and setup | Clone and two dependency sets tested | Verify supervisor credentials separately, Linux/CUDA untested | P0 | 0.5 day |
+| Sources | Descriptor and sampling digest pass. 112 selected local VRS by name (101 train, 4 validation, 7 test). | Only one out-of-date master report, no complete pilot inputs or frozen visual cache. TCML SSH timed out. | P0 | 1–2 days plus access |
+| Ground truth | Locked reviews and local manifest agree on side, target, confidence and ordered command times for 214 sessions. Extra 50 records match archived inventory. | No independent class/instance boxes or marker-free targets. One-sided validation and strong wearer dependence. | P0 | 1–2 days plus annotation |
+| Extraction | Locked path starts at masters and CLIP caches. Backward alignment and input whitelist tested. | Direct VRS extraction, sensitivity split, end-to-end repeatability | P0 | 2–3 days |
+| Seven models | Common 20-tick window, head masks and training schedule. Separate train-only xyz readout. | Small real checks, batch evaluation, resource measurement, TCML launcher | P1 | 1–2 days |
+| Scores | F1, confusion, conditional and paired scores exist | Precision/recall, exact joint accuracy, balanced hand score, intervals, comparisons, tables and plots | P1 | 2 days |
+| Legacy | All six seed/config pairs resolve. Trainer imports with pandas. | Local manifest differs from lock and statuses fail the historical filter. Five final checkpoints optional. | P1 | 0.5 day plus archive |
+| GUI | Local YOLO replay and current wrists work | Separate latency and stale/uncertain state, live hardware validation | P2 | 1–2 days plus lab |
+| Paper | Initial comparisons and protocol exist | Primary-source matrix, ablation order, power and analysis plan | P2 | 2 days plus pilot |
+
+Inferences from ten supplied files are technically possible. Historical scores additionally require their exact evaluation inputs, matching preprocessing and selected weights. The two main training recipes reconstruct hyperparameters and splits with the external frozen sources. Training from scratch does not require the five absent checkpoints. Bitwise reproduction has no supporting test across machines. The older demos and adaptation runs have distinct provenance.
+
+### Milestones and acceptance checks
+
+1. Rebuild inputs from VRS and locked reviews on a small development subset twice. Compare arrays, timestamp bounds, annotation joins, class support, sensor availability and visibility. Keep partial data out of full runs. Freeze a second grouped split with both sides and unchanged historical test membership.
+2. Run one optimizer step per architecture on the same real training sample. Independently reload and evaluate on validation. Test pose weights on a tiny sample, check failure cases and verify no test access in fitting. Check the submission script without scheduling work.
+3. Produce machine-readable and paper-ready validation reports with denominators and participant-level paired uncertainty. Validate metric edge cases by hand. Keep held-out evaluation explicit.
+4. Replay a real stream with the pilot, verify measured hands, boxes, probabilities, timing and abstention. Document hardware, data and scientific limits. Final check from a fresh private clone.
+5. After approval and access, profile one full epoch, freeze inputs and decisions, then schedule the matrix. Retain the historical test as a comparison only. Independent participant confirmation and physical trials follow separately.
+
+GPU planning assumption for 50,534 training windows, 32 per batch, 20 epochs: 31,600 optimizer steps per fit. At an **assumed** 5–30 ms/step including transfer, plus 25% validation and I/O allowance, budget 0.055–0.33 GPU-hours per fit. The 21-run matrix needs about 1.15–6.91 GPU-hours. Two additional pose weights across three seeds need 0.33–1.98 hours if zero is reused (0.49–2.96 hours for all nine runs). Each further three-seed condition adds 0.16–0.99 hours. These scenarios exclude feature generation and queues. Measure on the target GPU before allocating the full workload.
+
 ## Audit before implementation · 14 December 2026
 
 The audit covers the local thesis checkout at 9901d8a including uncommitted changes. The remote-tracking ref aa0baa8 and the local working tree differ. In particular, the 8 December pilot is outside the local commit. The two 4 December planning documents describe an earlier wrist forecasting objective. We retain their variable candidate set, masking and study ideas. The revised task uses measured wrists and predicts the receiving side.
