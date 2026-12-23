@@ -8,7 +8,7 @@ import xml.etree.ElementTree as ET
 import numpy as np
 import torch
 
-from hrc.benchmark import evaluate_matrix, paired
+from hrc.benchmark import audit_validation, evaluate_matrix, paired
 from hrc.evaluate import classification, evaluate
 from hrc.preprocess.fixture import generate
 from hrc.train import train
@@ -88,6 +88,24 @@ class Scores(unittest.TestCase):
                 if row["metric"] == "joint_accuracy":
                     self.assertEqual(row["seeds"], 2)
                     self.assertEqual(row["participants"], 2)
+            checked = audit_validation(args.runs, report)
+            self.assertEqual(checked["mlp_pose0"]["verified_seeds"], [42, 43])
+            self.assertEqual(checked["mlp_pose0"]["participant_delta_vs_gaze"]["n"], 2)
+            with self.assertRaisesRegex(ValueError, "only accepts validation"):
+                audit_validation(args.runs, dict(report, split="test"))
+            current = report["runs"]["mlp_pose0"][0]["overall"]
+            current["joint_correct"] += 1
+            with self.assertRaisesRegex(ValueError, "joint_correct"):
+                audit_validation(args.runs, report)
+            current["joint_correct"] -= 1
+            counts = report["runs"]["mlp_pose0"][0]["by_participant"][0]["object_counts"]
+            counts["correct"] += 1
+            with self.assertRaisesRegex(ValueError, "Participant total"):
+                audit_validation(args.runs, report)
+            counts["correct"] -= 1
+            report["runs"]["mlp_pose0"].pop()
+            with self.assertRaisesRegex(ValueError, "Incomplete validation replay"):
+                audit_validation(args.runs, report)
             next(args.runs.rglob("best.pt")).unlink()
             with self.assertRaisesRegex(ValueError, "Missing or unexpected"):
                 evaluate_matrix(args)

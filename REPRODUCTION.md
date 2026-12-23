@@ -121,6 +121,18 @@ The evaluator requires one matching checkpoint and training record per variant, 
 - The matrix reports pooled means and sample SD over seeds. For intervals it averages seeds within wearer and bootstraps wearers 10,000 times. Paired differences use matching wearers and seeds against the no-pose additive CLIP reference, or the first configured condition if absent. Two-sided sign flips are exact for up to 12 participants and simulated beyond that. Intervals and tests need at least two eligible wearers. Treat raw p-values as exploratory and apply the planned family correction before inference.
 - `efficiency.csv` lists trainable model size, fit time including validation, peak allocated CUDA bytes and forward-only timing. Timing uses 10 warmups and 100 repetitions of the first batch-size-one input on the evaluation device. It excludes camera decoding, CLIP and YOLO. A CPU run leaves GPU memory empty.
 
+### Check a completed validation run
+
+Run this check on the validation report and original run directory. It reads no recording archives and performs no training.
+
+```bash
+python -m hrc.benchmark audit --runs "$RUNS" --report "$WORK/validation-report/report.json"
+```
+
+The check requires every configured seed, the full epoch history, the first maximum of validation intention macro-F1, matching checkpoint hashes and exact agreement between saved and replayed validation metrics. It also checks the summed participant counts. If replay differs, inspect the reported fields and the software and GPU versions before interpreting the results. Test reports are ineligible.
+
+The output includes pooled object top-1, nearest gaze and the candidate recall ceiling. For `participant_delta_vs_gaze`, subtract gaze accuracy from learned accuracy within each wearer, average across seeds and weight each eligible wearer equally. Positive values favour the model. The two-sided sign-flip p-value and participant bootstrap interval are exploratory. Only three people contribute to the current validation split.
+
 ### TCML after approval
 
 The [Slurm recipe](configs/tcml.sbatch) follows the archived day partition layout. We tested the launcher on the test partition with the archived Singularity image, PyTorch 2.4.1+cu124 and a GTX 1080 Ti. Set `ARIA_CONTAINER` to the approved image path to use that environment. Alternatively unset it and activate the CUDA environment before submission. Keep one environment for the entire matrix. Use the image’s original Aria 2.1.2 for the historical extraction. The direct VRS workflow uses the separate Aria 2.3.0 environment. Keep a record of the code revision if deploying a source archive without Git metadata.

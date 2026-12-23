@@ -205,8 +205,103 @@ def evaluate_matrix(a):
     write_report(a.output, table, resources)
 
 
+def audit_validation(runs, report):
+    """Compare a separate validation replay with the first best epoch of each fit."""
+    if report["split"] != "validation":
+        raise ValueError("This audit only accepts validation reports")
+    cfg = report["config"]
+    expected = {
+        (f"{v}_pose{w:g}", s)
+        for v, w, s in product(cfg["variants"], cfg["pose_weights"], cfg["seeds"])
+    }
+    selected = {}
+    for path in runs.rglob("metrics.json"):
+        fit = json.loads(path.read_text())
+        c = fit["config"]
+        key = f"{c['variant']}_pose{c['pose_weight']:g}", c["seed"]
+        if (
+            key in selected
+            or key not in expected
+            or c["manifest_sha256"] != report["manifest_sha256"]
+            or any(c[k] != v for k, v in cfg.items() if k != "seeds")
+            or bool(c["validation_people"]) != report["sensitivity"]
+        ):
+            raise ValueError(f"Unexpected, duplicate or mismatched run {key}")
+        epochs = fit["history"]
+        if [r["epoch"] for r in epochs] != list(range(1, cfg["epochs"] + 1)):
+            raise ValueError(f"Incomplete training history for {key}")
+        best = max(epochs, key=lambda r: r["intention_macro_f1"])
+        sha = digest(path.with_name("best.pt"))
+        if best != fit["selected"] or sha != fit["checkpoint_sha256"]:
+            raise ValueError(f"Selection or checkpoint mismatch for {key}")
+        selected[key] = (
+            sha,
+            {
+                k: v
+                for k, v in best.items()
+                if k not in ("epoch", "train_loss", "auxiliary_windows")
+            },
+        )
+    if set(selected) != expected:
+        raise ValueError("Missing validation runs")
+
+    results = {}
+    for model, records in report["runs"].items():
+        if not records:
+            raise ValueError("Empty validation group")
+        for r in records:
+            key = model, r["seed"]
+            if key not in selected:
+                raise ValueError(f"Unexpected validation replay {key}")
+            sha, prior = selected.pop(key)
+            if r["sha256"] != sha:
+                raise ValueError(f"Replayed checkpoint mismatch for {key}")
+            now = r["overall"]
+            changed = sorted(
+                k
+                for k in prior.keys() | now.keys()
+                if k not in prior or k not in now or prior[k] != now[k]
+            )
+            if changed:
+                raise ValueError(f"Replay differs for {key}: {changed}")
+            people = r["by_participant"]
+            for field in ("annotated", "visible", "correct", "nearest_gaze_correct"):
+                if (
+                    not people
+                    or sum(p["object_counts"][field] for p in people) != now["object_counts"][field]
+                ):
+                    raise ValueError(f"Participant total differs for {key}: {field}")
+        # Subtract within wearer and average seeds before resampling people.
+        differences = []
+        for group in zip(*(r["by_participant"] for r in records), strict=True):
+            support = {
+                (p["object_counts"]["annotated"], p["object_counts"]["nearest_gaze_correct"])
+                for p in group
+            }
+            if len(support) != 1:
+                raise ValueError("Gaze baseline or target support changed across seeds")
+            annotated, gaze_correct = support.pop()
+            if annotated:
+                differences.append(
+                    (mean(p["object_counts"]["correct"] for p in group) - gaze_correct) / annotated
+                )
+        overall = [r["overall"] for r in records]
+        results[model] = dict(
+            verified_seeds=sorted(r["seed"] for r in records),
+            object_top1=mean(p["object_top1"] for p in overall) if differences else None,
+            nearest_gaze_top1=overall[0]["nearest_gaze_top1"],
+            candidate_recall=overall[0]["candidate_recall"],
+            participant_delta_vs_gaze=paired(differences),
+        )
+    if selected:
+        raise ValueError("Incomplete validation replay")
+    return results
+
+
 def main():
-    parser = argparse.ArgumentParser(description=__doc__, usage="%(prog)s {train,evaluate} ...")
+    parser = argparse.ArgumentParser(
+        description=__doc__, usage="%(prog)s {train,evaluate,audit} ..."
+    )
     commands = parser.add_subparsers(required=True, dest="command")
     train.arguments(commands.add_parser("train", help="Fit all variants or one configured seed"))
     p = commands.add_parser("evaluate", help="Score all saved runs")
@@ -214,7 +309,16 @@ def main():
         p.add_argument("--" + flag, type=Path, required=True)
     p.add_argument("--split", choices=("validation", "test"), required=True)
     p.add_argument("--device", default="cpu")
+    audit = commands.add_parser(
+        "audit", help="Check validation replay and compare object accuracy with gaze"
+    )
+    audit.add_argument("--runs", type=Path, required=True)
+    audit.add_argument("--report", type=Path, required=True)
     args = parser.parse_args()
+    if args.command == "audit":
+        result = audit_validation(args.runs, json.loads(args.report.read_text()))
+        print(json.dumps(result, indent=2, allow_nan=False))
+        return
     if args.command == "train":
         return train.train(args)
     torch.set_num_threads(2)
