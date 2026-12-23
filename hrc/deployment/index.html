@@ -30,6 +30,9 @@ button{color:#0e191d;background:#75e3c1;font:600 15px system-ui;border:none;bord
 <section><div class="row"><h2>Measured hands</h2><small>AprilTag 0 · metres</small></div><canvas id="hands"></canvas>
 <div class="detail" id="pose"></div></section>
 </main>
+<div class="row" id="status" style="margin-top:14px;flex-wrap:wrap" role="status">
+<span id="quality"></span><span class="detail" id="latency"></span>
+</div>
 <div class="results">
 <div><h2>Intention</h2><strong id="phase"></strong><div class="detail" id="phaseScore"></div></div>
 <div><h2>Selected instance</h2><strong id="object"></strong><div class="detail" id="location"></div></div>
@@ -77,6 +80,10 @@ function show(){
   const index=Number(bar.value),s=frames[index],o=s.selected_object,hand=s.receiving_hand;
   const token=++revision;
   text("source",(s.synthetic?"Synthetic test · ":"")+s.model+" / "+s.candidate_source);
+  text("latency","Model "+s.inference_ms.toFixed(2)+" ms");
+  const hold=s.quality.state==="hold";
+  text("quality",hold?"Hold · "+s.quality.reasons.join(", "):"Observation only · no motion");
+  el("quality").style.color=hold?"#efcc72":"#75e3c1";
   text("phase",s.intention);text("phaseScore",pct(s.action_probability)+" phase probability");
   text("object",o?.label??(s.intention==="fetch"?"No candidate":"—"));
   text("location",o?pct(o.selection_probability)+" · uv "+point(o.uv):s.objects.length+" visible");
@@ -102,7 +109,7 @@ bar.oninput=()=>{pause();show()};window.onresize=show;
 if(!live)show();
 else{
   document.querySelector("h1").textContent="Live observations";
-  const blocks=document.querySelectorAll("main,.results,footer");
+  const blocks=document.querySelectorAll("main,#status,.results,footer");
   blocks.forEach(x=>x.style.display="none");
   async function poll(){
     let frame;
@@ -110,8 +117,8 @@ else{
     catch{frame=null}
     if(frame){
       frames[0]=frame;
-      blocks[0].style.display="grid";blocks[1].style.display="grid";
-      show();text("source",el("source").textContent+" · "+frame.callback_age_ms+" ms to inference");
+      blocks[0].style.display="grid";blocks[1].style.display="flex";blocks[2].style.display="grid";
+      show();text("source",el("source").textContent+" · "+frame.callback_age_ms+" ms from callback");
     }else{
       ++revision;frames.length=0;blocks.forEach(x=>x.style.display="none");
       text("source","Waiting for a fresh observation");

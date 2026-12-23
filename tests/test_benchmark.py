@@ -214,3 +214,28 @@ class DataTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             engine.step(70 * STEP_NS, 71 * STEP_NS, *row, [], source="test")
         self.assertIsNone(engine.step(70 * STEP_NS, 70 * STEP_NS, *row, [], source="test"))
+
+
+class ObservationQuality(unittest.TestCase):
+    def test_quality_hold_never_authorizes_motion(self):
+        from hrc.deployment.inference import observation_status
+
+        event = dict(
+            synthetic=False,
+            rgb_capture_ns=100,
+            tracking_valid=True,
+            appearance_valid=True,
+            gaze=[0.1, 0.2],
+            intention="fetch",
+            action_probability=0.9,
+            selected_object={"selection_probability": 0.9},
+        )
+        self.assertEqual(observation_status(event)["state"], "observe")
+        self.assertFalse(observation_status(event)["motion_allowed"])
+        self.assertEqual(observation_status(event, age_ms=501)["state"], "hold")
+        event.update(selected_object=None)
+        self.assertIn("missing candidate", observation_status(event)["reasons"])
+        event.update(
+            intention="handover", receiving_hand=dict(side="left", probability=0.52), wrists={}
+        )
+        self.assertEqual(observation_status(event)["reasons"], ["missing wrist", "uncertain side"])

@@ -11,7 +11,7 @@ import torch
 from ..preprocess.prepare import matrix, vio_pose
 from ..protocol import STEP_NS
 from .aria import vision_frames
-from .inference import Predictor
+from .inference import Predictor, observation_status
 from .replay import dashboard, presentation, serve
 
 
@@ -121,8 +121,9 @@ def main():
     def latest():
         if last:
             at, state = last[0]
-            if monotonic() - at < 1.0:
-                return state
+            age = (monotonic() - at) * 1000
+            if age < 1000:
+                return dict(state, quality=observation_status(state, age_ms=age))
         return None
 
     rx.start_server()

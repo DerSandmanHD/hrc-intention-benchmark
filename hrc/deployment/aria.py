@@ -10,7 +10,7 @@ from projectaria_tools.core import calibration
 from ..preprocess.prepare import Tracking, last_before, resolve_anchors, sensor_row
 from ..protocol import RGB_DIM, SENSORS, STEP_NS
 from .detector import YoloDetector
-from .inference import candidates_from_detections
+from .inference import candidates_from_detections, observation_status
 
 
 class TagAnchor:
@@ -126,4 +126,5 @@ def vision_frames(engine, track, ticks, yolo, clip):
         if event:
             if arrival is not None:
                 event["callback_age_ms"] = round((monotonic() - arrival) * 1000, 1)
+                event["quality"] = observation_status(event, age_ms=event["callback_age_ms"])
             yield event, frame

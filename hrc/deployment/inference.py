@@ -1,6 +1,7 @@
 """Perception-only outputs from a causal window. No label loader or actuator."""
 
 from collections import deque
+from time import perf_counter
 
 import numpy as np
 import torch
@@ -25,6 +26,38 @@ def candidates_from_detections(detections):
         if len(objects) == len(candidates):
             break
     return candidates, objects
+
+
+def observation_status(event, *, age_ms=None, threshold=0.6):
+    """Illustrative quality flags only. No observation authorizes a motion."""
+    issues = []
+    if event["synthetic"]:
+        issues.append("synthetic model")
+    if age_ms is not None and not 0 <= age_ms <= 500:
+        issues.append("stale observation")
+    if event["rgb_capture_ns"] is None:
+        issues.append("missing frame")
+    if event["gaze"] is None:
+        issues.append("missing gaze")
+    if not event["tracking_valid"]:
+        issues.append("missing anchor or VIO")
+    if not event["appearance_valid"]:
+        issues.append("missing CLIP")
+    if event["action_probability"] < threshold:
+        issues.append("uncertain phase")
+    if event["intention"] == "fetch":
+        selected = event["selected_object"]
+        if not selected:
+            issues.append("missing candidate")
+        elif selected["selection_probability"] < threshold:
+            issues.append("uncertain candidate")
+    if event["intention"] == "handover":
+        hand = event["receiving_hand"]
+        if hand is None or hand["side"] not in event["wrists"]:
+            issues.append("missing wrist")
+        if hand is None or hand["probability"] < threshold:
+            issues.append("uncertain side")
+    return {"state": "hold" if issues else "observe", "reasons": issues, "motion_allowed": False}
 
 
 class Predictor:
@@ -57,7 +90,9 @@ class Predictor:
         if len(self.buffer) < WINDOW:
             return None
         inputs = [torch.from_numpy(np.stack(x))[None] for x in zip(*self.buffer)]
+        start = perf_counter()
         out = self.model(*inputs)
+        latency = (perf_counter() - start) * 1000
         event = decisions(out, inputs[-1], self.config["object_scope"])[0]
         if event["selected_object"] is not None:
             idx = event["selected_object"]["candidate_index"]
@@ -77,8 +112,11 @@ class Predictor:
                 }
             if sensor[j + 3]:
                 uv[side] = sensor[j + 1 : j + 3].tolist()
-        return dict(
+        result = dict(
             version=1,
+            inference_ms=round(latency, 3),
+            tracking_valid=bool(sensor[11]),
+            appearance_valid=bool(rgb_valid) or not self.model.uses_rgb,
             mode="perception_only",
             candidate_source=source,
             synthetic=self.config.get("synthetic", False),
@@ -93,6 +131,8 @@ class Predictor:
             objects=objects,
             **event,
         )
+        result["quality"] = observation_status(result)
+        return result
 
 
 def archive_frames(engine, root, key):
