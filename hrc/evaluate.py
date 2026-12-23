@@ -2,6 +2,7 @@
 
 import argparse
 import json
+from time import perf_counter
 from collections import Counter
 from pathlib import Path
 
@@ -23,12 +24,54 @@ def ratio(n, d):
     return float(n / d) if d else None
 
 
+def classification(matrix):
+    support = matrix.sum(1)
+    diagonal = matrix.diagonal()
+    recall = [ratio(a, b) for a, b in zip(diagonal, support)]
+    return dict(
+        accuracy=ratio(matrix.trace(), matrix.sum()),
+        support=support.tolist(),
+        precision=[ratio(a, b) for a, b in zip(diagonal, matrix.sum(0))],
+        recall=recall,
+        balanced_accuracy=float(np.mean(recall)) if None not in recall else None,
+    )
+
+
+@torch.inference_mode()
+def profile(model, ds, device, repeats=100):
+    """Time one warm forward pass per sample, excluding loading and image encoders."""
+    model.eval()
+    gpu = torch.device(device).type == "cuda"
+    xs = [torch.as_tensor(x, device=device)[None] for x in ds[0][:4]]
+    for _ in range(10):
+        model(*xs)
+    if gpu:
+        torch.cuda.synchronize(device)
+        torch.cuda.reset_peak_memory_stats(device)
+    times = []
+    for _ in range(repeats):
+        start = perf_counter()
+        model(*xs)
+        if gpu:
+            torch.cuda.synchronize(device)
+        times.append(perf_counter() - start)
+    return dict(
+        device=str(device),
+        repeats=repeats,
+        parameters=sum(p.numel() for p in model.parameters()),
+        latency_p50_ms=float(np.percentile(times, 50) * 1000),
+        latency_p95_ms=float(np.percentile(times, 95) * 1000),
+        fps=float(1 / np.mean(times)),
+        gpu_peak_bytes=torch.cuda.max_memory_allocated(device) if gpu else None,
+    )
+
+
 @torch.inference_mode()
 def evaluate(model, loader, device, scope):
     model.eval()
     phases, hands = np.zeros((3, 3), int), np.zeros((2, 2), int)
     counts = Counter()
-    joint_object = joint_hand = 0
+    joint_object = joint_hand = exact = eligible = 0
     random_correct = uv_error = 0.0
     for batch in loader:
         rgb, valid, sensor, candidates, phase, hand, target = (item.to(device) for item in batch)
@@ -65,10 +108,24 @@ def evaluate(model, loader, device, scope):
                 .sum()
                 .item()
             )
+        # Score only endpoints with all applicable ground-truth arguments.
+        needs_object = (phase == 1) | ((scope == "fetch-handover") & (phase == 2))
+        needs_hand = phase == 2
+        complete = (~needs_object | annotated) & (~needs_hand | receiving)
+        hit = (phase_hat == phase) & (~needs_object | correct) & (~needs_hand | (hand_hat == hand))
+        exact += int((complete & hit).sum())
+        eligible += int(complete.sum())
         joint_object += int((correct & (phase_hat == phase)).sum())
         joint_hand += int((receiving & (phase_hat == phase) & (hand_hat == hand)).sum())
     return {
         "windows": int(phases.sum()),
+        "intention": classification(phases),
+        "hand": classification(hands),
+        "intention_accuracy": ratio(phases.trace(), phases.sum()),
+        "hand_balanced_accuracy": classification(hands)["balanced_accuracy"],
+        "joint_accuracy": ratio(exact, eligible),
+        "joint_correct": exact,
+        "joint_windows": eligible,
         "intention_macro_f1": f1(phases),
         "intention_confusion": phases.tolist(),
         "receiving_hand_macro_f1": f1(hands) if hands.sum() else None,
@@ -102,6 +159,9 @@ def score(model, ds, device, scope, batch_size):
     people = [compute(Subset(ds, indices)) for indices in groups.values()]
     macro = {}
     for name in (
+        "intention_accuracy",
+        "joint_accuracy",
+        "hand_balanced_accuracy",
         "intention_macro_f1",
         "object_top1",
         "nearest_gaze_top1",
@@ -126,9 +186,10 @@ def main():
     model, cfg = load_model(args.checkpoint, args.device)
     if cfg["manifest_sha256"] != digest(args.data / "manifest.json"):
         parser.error("Input manifest differs from training")
-    ds = Windows(args.data, args.split)
+    ds = Windows(args.data, args.split, validation_people=cfg.get("validation_people"))
     result = score(model, ds, args.device, cfg["object_scope"], cfg["batch_size"])
     result.update(
+        efficiency=profile(model, ds, args.device),
         split=args.split,
         checkpoint_sha256=digest(args.checkpoint),
         config=cfg,

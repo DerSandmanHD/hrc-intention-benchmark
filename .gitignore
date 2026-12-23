@@ -19,3 +19,4 @@ __pycache__/
 !/weights/manifest.json
 !/weights/*/*.pt
 !/weights/*/*.normalizer.json
+!/configs/*.sbatch

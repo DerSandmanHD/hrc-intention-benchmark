@@ -3,6 +3,11 @@
 import argparse
 import json
 import math
+import subprocess
+import platform
+
+import numpy as np
+from time import perf_counter
 from pathlib import Path
 from statistics import mean, stdev
 
@@ -51,6 +56,10 @@ def fit(train, val, config, dest, device):
     validation = DataLoader(val, batch_size=config["batch_size"])
     best = -1
     history = []
+    gpu = torch.device(device).type == "cuda"
+    if gpu:
+        torch.cuda.reset_peak_memory_stats(device)
+    start = perf_counter()
     for epoch in range(1, config["epochs"] + 1):
         model.train()
         total = used = 0
@@ -92,7 +101,14 @@ def fit(train, val, config, dest, device):
             round(row["intention_macro_f1"], 4),
             flush=True,
         )
-    run = {"config": config, "selected": chosen, "history": history}
+    run = {
+        "checkpoint_sha256": digest(dest / "best.pt"),
+        "config": config,
+        "selected": chosen,
+        "history": history,
+        "fit_seconds": perf_counter() - start,
+        "gpu_peak_bytes": torch.cuda.max_memory_allocated(device) if gpu else None,
+    }
     (dest / "metrics.json").write_text(json.dumps(run, indent=2, allow_nan=False))
     return dict(variant=config["variant"], seed=seed, pose_weight=weight, **chosen)
 
@@ -129,29 +145,63 @@ def summarize(rows):
     return groups
 
 
-def main():
-    p = argparse.ArgumentParser(description=__doc__)
+def arguments(p):
     p.add_argument("--data", type=Path, required=True)
     p.add_argument("--config", type=Path, required=True)
     p.add_argument("--output", type=Path, required=True)
     p.add_argument("--device", default="cpu")
-    args = p.parse_args()
+    p.add_argument("--validation-people", type=Path, help="Frozen sensitivity split")
+    p.add_argument("--seed", type=int, help="Run only this configured seed")
+
+
+def train(args):
+    people = json.loads(args.validation_people.read_text()) if args.validation_people else None
     cfg = recipe(args.config)
+    if args.seed is not None:
+        if args.seed not in cfg["seeds"]:
+            raise ValueError("Seed absent from configuration")
+        cfg["seeds"] = [args.seed]
     torch.set_num_threads(2)
     torch.use_deterministic_algorithms(True)
-    synthetic = manifest(args.data).get("synthetic", False)
+    info = manifest(args.data)
+    synthetic = info.get("synthetic", False)
+    if info.get("smoke") and (
+        cfg["epochs"] != 1
+        or not cfg["max_training_windows"]
+        or cfg["max_training_windows"] > 32
+        or len(cfg["seeds"]) != 1
+    ):
+        raise ValueError(
+            "Partial real inputs are restricted to one epoch, one seed and <=32 windows"
+        )
     training = Windows(
         args.data,
         "train",
         cfg["max_training_windows"],
         cfg["sample_seed"],
         any(cfg["pose_weights"]),
+        validation_people=people,
     )
-    validation = Windows(args.data, "validation")
+    validation = Windows(args.data, "validation", validation_people=people)
     args.output.mkdir(parents=True, exist_ok=False)
+    try:
+        revision = subprocess.check_output(
+            ["git", "rev-parse", "HEAD"],
+            cwd=Path(__file__).parent,
+            text=True,
+            stderr=subprocess.DEVNULL,
+        ).strip()
+    except (OSError, subprocess.CalledProcessError):
+        revision = None
     base = dict(
+        git_revision=revision,
+        python_version=platform.python_version(),
+        numpy_version=np.__version__,
         protocol="hrc-v1",
+        validation_people=people,
         synthetic=synthetic,
+        smoke=info.get("smoke", False),
+        source=info.get("source", "synthetic" if synthetic else "frozen"),
         manifest_sha256=digest(args.data / "manifest.json"),
         train_windows=len(training),
         validation_windows=len(validation),
@@ -175,4 +225,6 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description=__doc__)
+    arguments(parser)
+    train(parser.parse_args())
