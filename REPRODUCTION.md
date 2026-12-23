@@ -6,18 +6,30 @@ Run commands from the repository root in the environment created in the [quick s
 
 **Prepared inputs.** Obtain the restricted December joint pilot `inputs/` directory, including the original `manifest.json` and every referenced NPZ, through the study custodian. Define `INPUTS` as its path and `WORK` as a new, private working directory. Skip extraction if using that package. Python needs only the base requirements for fitting, evaluation and archive replay.
 
+To check a supplied pilot folder including archive hashes, target visibility, label perturbations and candidate order, run the following command. One test audits counts including test labels. Predictions for the invariance check use development data only. This check is specific to the original pilot manifest.
+
+```bash
+HRC_STUDY_INPUTS="$INPUTS" python -m unittest discover -s tests -p test_study.py -v
+```
+
 **Extraction from the frozen sources.** Set `ROOT` to an approved read-only copy of the complete thesis study tree and `WORK` to an empty writable directory outside it. The inputs are the selected original VRS, causal masters and reports, calibrated marker CSVs, frozen 5 Hz CLIP caches, reviewed annotations, dataset descriptor, sampling audit and artifact lock. This historical path begins at those upstream products. It does not rerun MPS, speech annotation or historical CLIP cache generation. A code-only checkout or a folder of videos is insufficient.
 
 ```bash
-python -m pip install -r requirements-aria.txt
-python -m hrc.preprocess.reviews --root "$ROOT"
-python -m hrc.preprocess.verify --root "$ROOT" --lock-dir "$ROOT/reproducibility" \
+python3.10 -m venv "$WORK/frozen"
+FROZEN="$WORK/frozen/bin/python"
+"$FROZEN" -m pip install -r requirements-frozen.txt
+"$FROZEN" -m hrc.preprocess.reviews --root "$ROOT"
+"$FROZEN" -m hrc.preprocess.verify --root "$ROOT" --lock-dir "${LOCK_DIR:-$ROOT/reproducibility}" \
   --output "$WORK/verification.json"
 INPUTS="$WORK/inputs"
-python -m hrc.preprocess.prepare --root "$ROOT" --output "$INPUTS"
+"$FROZEN" -m hrc.preprocess.prepare --root "$ROOT" --output "$INPUTS" --require-pilot
 ```
 
-Check the review counts against the [plan](RESEARCH_PLAN.md). Missing reviews or disagreements with available reports cause a nonzero exit. The verifier checks the lock and descriptor digests, the cohort audit and 214 sets of masters, reports, visual caches and marker sources. The extractor also checks VRS hashes, exposure times and cache frame indices. Inspect `coverage.json` before training. An optional `--limit 1` extraction into a separate directory exercises the path on one recording. The loader rejects partial real cohorts.
+The pilot extraction requires **projectaria-tools 2.1.2**. The first reconstruction with version 2.3.0 changed gaze coordinates in all 214 recordings. Keep this environment separate from the current vision stack. `--require-pilot` checks the final manifest against the pilot hash. See `extraction.json` for the package versions and match status. Use the base environment for training and evaluation.
+
+On TCML the lock is stored separately from the original study tree. Set `LOCK_DIR` to the controlled folder with `processed_artifacts.lock.json` and `processed_artifacts.lock.sha256`. Set `ROOT` to the study tree with `Training` and `Data_collection`. For parallel extraction use `--workers 6` with six allocated cores and set `OMP_NUM_THREADS=1` and `OPENBLAS_NUM_THREADS=1`. Each worker reads one recording. The manifest retains sorted order.
+
+Check the review counts against the [plan](RESEARCH_PLAN.md). Missing reviews or disagreements with available reports cause a nonzero exit. The verifier checks the lock and descriptor digests, the cohort audit and 214 sets of masters, reports, visual caches and marker sources. The extractor also checks VRS hashes, exposure times and cache frame indices. Inspect `coverage.json` before training. For a one-recording check replace `--require-pilot` with `--limit 1` and use a separate output directory. The loader rejects partial frozen cohorts.
 
 If the extension is available, audit it separately with the following command.
 
@@ -59,7 +71,7 @@ These are new inputs. The old pilot uses a different tick origin and calibrated 
 The default is historical. Generate the optional sensitivity assignment from the frozen reviews and descriptor. It keeps whole wearers together and preserves the test split.
 
 ```bash
-python -m hrc.preprocess.split --root "$ROOT" --output "$WORK/sensitivity.json"
+"${FROZEN:-python}" -m hrc.preprocess.split --root "$ROOT" --output "$WORK/sensitivity.json"
 ```
 
 Use `--validation-people "$WORK/sensitivity.json"` on **training** with a full dataset. Evaluation restores the same assignment from the checkpoint. The file contains sorted development participant indices, verified by digest. Keep it private. See the [split counts](RESEARCH_PLAN.md#additional-dataset-checks-and-ablations).
@@ -103,7 +115,7 @@ python -m hrc.benchmark evaluate --config "$RECIPE" --data "$INPUTS" \
 
 The evaluator requires one matching checkpoint and training record per variant, seed and weight, with the same manifest, validation assignment, training environment and recipe. It checks the saved hashes. Use a new output folder and an explicit `--split test` only after freezing decisions. The batch command expects runs created by the current trainer. Use `hrc.evaluate` for the older joint pilot.
 
-- `report.json` contains raw confusion counts and supports, per-participant results in manifest order, seed summaries and timing. `summary.csv` and `scores.tex` give the tabular results. `joint.svg` shows participant means with intervals.
+- `report.json` contains raw confusion counts and supports, per-participant results in manifest order, seed summaries and timing. `summary.csv` gives all metrics. `scores.tex` gives pooled intention and hand macro-F1, all-target object top-1 and joint accuracy as mean and sample SD where defined. Include it in a full-width table. `joint.svg` shows participant means with intervals.
 - Intention accuracy, precision, recall and confusion use all labelled endpoints. Conditional hand accuracy scores known Handover sides. Hand balanced accuracy is the mean recall of both sides and is undefined when either is absent. Undefined precision or recall is null.
 - `joint_accuracy` requires the right phase and every applicable argument. Continue requires phase alone. Fetch requires the intended marker and Handover the receiving side. In the extended scope Handover requires both. Exclude missing annotations. Count known invisible targets as failures. `phase_and_object_accuracy` is end-to-end accuracy on annotated object windows. Visible centre error measures normalized distance to the annotated marker proxy, independent box-centre truth remains unavailable.
 - The matrix reports pooled means and sample SD over seeds. For intervals it averages seeds within wearer and bootstraps wearers 10,000 times. Paired differences use matching wearers and seeds against the no-pose additive CLIP reference, or the first configured condition if absent. Two-sided sign flips are exact for up to 12 participants and simulated beyond that. Intervals and tests need at least two eligible wearers. Treat raw p-values as exploratory and apply the planned family correction before inference.
@@ -111,15 +123,26 @@ The evaluator requires one matching checkpoint and training record per variant, 
 
 ### TCML after approval
 
-The [Slurm recipe](configs/tcml.sbatch) follows the archived day partition layout. First verify the current partition and a CUDA-enabled Python 3.10 environment with the pinned packages on the cluster. Run the synthetic check and one approved profile there. Use absolute restricted input and output paths on shared storage. From a clean checkout, submit the array **instead of** the local training command. Each task trains one seed. When all three finish, point the batch evaluator at their common parent `RUNS`.
+The [Slurm recipe](configs/tcml.sbatch) follows the archived day partition layout. We tested the launcher on the test partition with the archived Singularity image, PyTorch 2.4.1+cu124 and a GTX 1080 Ti. Set `ARIA_CONTAINER` to the approved image path to use that environment. Alternatively unset it and activate the CUDA environment before submission. Keep one environment for the entire matrix. Use the image’s original Aria 2.1.2 for the historical extraction. The direct VRS workflow uses the separate Aria 2.3.0 environment. Keep a record of the code revision if deploying a source archive without Git metadata.
+
+This small check requests a single array task, uses one optimizer step per variant and needs a fresh private output directory. Set `INPUTS` to the controlled path and `WORK` to a persistent private shared directory. Create logs there. A short job can spend most of its time on evaluation.
+
+```bash
+export INPUTS ARIA_CONTAINER
+export RUNS="$WORK/slurm-smoke" RECIPE=configs/smoke.json
+sbatch --test-only configs/tcml.sbatch
+sbatch --partition=test --time=00:08:00 --array=0 --output="$WORK/hrc-smoke-%A.log" configs/tcml.sbatch
+```
+
+For the approved full experiment use the following commands. Use absolute restricted input and output paths on shared storage. From a clean checkout, submit the array **instead of** the local training command. Each task trains one seed. When all three finish, point the batch evaluator at their common parent `RUNS`.
 
 ```bash
 bash -n configs/tcml.sbatch
-export INPUTS RUNS RECIPE
+export INPUTS RUNS="$WORK/full-matrix" RECIPE=configs/benchmark.json
 sbatch --output="$WORK/hrc-%A-%a.log" configs/tcml.sbatch
 ```
 
-Use a persistent private shared directory for `WORK` on TCML. For the sensitivity study pass the validation flag and absolute file path after the script name. No jobs are submitted automatically. CUDA and queue availability still need a lab check.
+Use a persistent private shared directory for `WORK` on TCML. For the sensitivity study pass the validation flag and absolute file path after the script name. Check the queue before requesting a full allocation. The tested script has no automatic submission step.
 
 ## Weights and demonstration
 

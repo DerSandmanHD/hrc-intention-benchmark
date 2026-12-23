@@ -48,4 +48,8 @@ python legacy/evaluate.py --model terminal --seed 44 --split validation \
   --checkpoint weights/thesis-terminal/seed44.pt --output "$THESIS_RUN/replay.json"
 ```
 
-Use `--split test` only for the frozen historical comparison. The legacy loader constructs all splits together even when only validation is scored. This evaluator accepts the six selected historical primary hashes. For the fixed +1 s model, use `--model fixed-1s` and the matching file under `weights/thesis-fixed-1s/`. New retraining runs have their own digests and metrics. The legacy evaluator was exercised with the real terminal weights and synthetic batches. Full historical replay still requires the restricted masters. I haven't demonstrated bitwise reproducibility of retraining.
+Use `--split test` only for the frozen historical comparison. The legacy loader constructs all splits together even when only validation is scored. This evaluator accepts the six selected historical primary hashes. For the fixed +1 s model, use `--model fixed-1s` and the matching file under `weights/thesis-fixed-1s/`. New retraining runs have their own digests and metrics. I checked the six original recipes on TCML. All training and model settings matched the saved runs. The data settings differ only in the resolved manifest path and the additional source hash check.
+
+### Reproduction limits
+
+On the historical validation split the CPU replay reproduced the receiving-side metrics for all six models and the intention metrics for five. For fixed +1 s seed 43 one of 1,978 intention decisions differed. Running the same checkpoint with `--device cuda` in the original Singularity image reproduced every stored validation metric for this seed. Small continuous pose differences occurred on CPU. For exact comparisons, record the device, runtime and input hashes. This was checkpoint replay. Bitwise reproduction after retraining remains unverified.

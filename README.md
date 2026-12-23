@@ -29,7 +29,7 @@ Open the local address printed by the last command to see the predictions and th
 
 I keep the recordings and derived features outside GitHub. If you have the original recordings and reviews, start with the [two-recording check](REPRODUCTION.md#directly-from-the-glasses-recordings). To use the historical inputs, get the prepared folder from the project data custodian. It contains `manifest.json` and the NPZ files it refers to. The benchmark configuration uses the same participant split and training settings for all seven models. I use [one command for training and evaluation](REPRODUCTION.md#run-a-whole-matrix-or-one-model) to compare the models and generate tables. [Training and reproduction guide](REPRODUCTION.md)
 
-For the **joint intention, object and hand pilot**, the checkpoint is already in this repo. To evaluate its original scores, use the matching input manifest and NPZ files. The **original thesis models** have their training code, two main training recipes and the available saved checkpoints here too. [Saved weights](weights/README.md) · [Original thesis models](legacy/README.md)
+For the **joint intention, object and hand pilot**, the checkpoint is already in this repo. To evaluate its original scores, use the matching input manifest and NPZ files. I also included **all six final thesis checkpoints** for the +1 s and terminal models, their training code and both recipes. You can load all 15 saved models without the study recordings. [Saved weights](weights/README.md) · [Original thesis models](legacy/README.md)
 
 ## Where the code is
 
@@ -43,6 +43,6 @@ For the **joint intention, object and hand pilot**, the checkpoint is already in
 
 ## Current status
 
-I ran all seven models on a small training sample from one Aria recording and checked the saved models on a second recording. I also ran a short YOLO replay with the pilot weights. These checks tell me that the code runs. I still need the full experiment to compare the models. The full benchmark on the real dataset, live tests with the glasses, and the robot study are still ahead.
+I checked the pipeline on two Aria recordings and then ran one training step per model on TCML. I checked training and evaluation separately on the historical and two-sided splits. I also ran a short YOLO replay with the pilot weights. These checks tell me that the code runs. I still need to run the full benchmark, test live with the glasses and carry out the robot study.
 
-The original dataset has 214 recordings from 25 people. The original validation split only has right-hand receiving examples, so I added a [second split](REPRODUCTION.md#choose-a-validation-split) that includes both hands. The target object is visible in 60.9% of annotated Fetch windows in the test split, and the 50 extra recordings without object markers still need target labels. The research plan explains how I account for these limits and what I want to test next. [Research plan](RESEARCH_PLAN.md)
+The original dataset has 214 recordings from 25 people. The historical validation split only has right-hand receiving examples, so I added a [second split](REPRODUCTION.md#choose-a-validation-split) that includes both hands. The target object is visible in 60.9% of annotated Fetch windows in the test split, and the 50 extra recordings without object markers still need target labels. The research plan explains how I account for these limits and what I want to test next. [Research plan](RESEARCH_PLAN.md)

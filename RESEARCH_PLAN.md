@@ -2,9 +2,11 @@
 
 **Decision for the paper.** Establish the dataset and a causal, subject-disjoint benchmark first. The strongest immediate test is whether temporal context improves target selection beyond looking at the candidate nearest to the gaze point. Treat robot execution and a controlled user study as a second stage.
 
+**Current status.** Both legacy recipes and all six primary checkpoints are available. The seven new variants have passed small trials on TCML. Full training, independent object annotation and hardware studies remain open. See [verification](#checks-after-implementation).
+
 ## Reproducibility audit and milestones · 23 December 2026
 
-Baseline reviewed before changes: GitHub main `5e598e0` and matching local HEAD. Fresh clone on macOS ARM, Python 3.10, separate venv. Both pip checks passed, 12 base tests plus 5 optional tests passed. The README fixture trained seven single batches, independent validation wrote JSON, all ten weight files passed digest/load/forward checks and replay returned 15 observations on a training VRS. No absolute workstation paths found in tracked source or recipes.
+This table is the initial audit. See the [subsequent checks](#checks-after-implementation) for the current state. The starting point was GitHub main `5e598e0` and matching local HEAD. Fresh clone on macOS ARM, Python 3.10, separate venv. Both pip checks passed, 12 base tests plus 5 optional tests passed. The README fixture trained seven single batches, independent validation wrote JSON, all ten weight files passed digest/load/forward checks and replay returned 15 observations on a training VRS. No absolute workstation paths found in tracked source or recipes.
 
 | Component | Evidence at audit | Missing or at risk | Priority | Estimate |
 | --- | --- | --- | --- | --- |
@@ -18,7 +20,7 @@ Baseline reviewed before changes: GitHub main `5e598e0` and matching local HEAD.
 | GUI | Local YOLO replay and current wrists work | Separate latency and stale/uncertain state, live hardware validation | P2 | 1–2 days plus lab |
 | Paper | Initial comparisons and protocol exist | Primary-source matrix, ablation order, power and analysis plan | P2 | 2 days plus pilot |
 
-Inferences from ten supplied files are technically possible. Historical scores additionally require their exact evaluation inputs, matching preprocessing and selected weights. The two main training recipes reconstruct hyperparameters and splits with the external frozen sources. Training from scratch does not require the five absent checkpoints. Bitwise reproduction has no supporting test across machines. The older demos and adaptation runs have distinct provenance.
+At audit time ten files were available for inference. Historical scores additionally require their exact evaluation inputs, matching preprocessing and selected weights. The two main training recipes reconstruct hyperparameters and splits with the external frozen sources. We later located and verified the other five primary checkpoints. Bitwise reproduction has no supporting test across machines. The older demos and adaptation runs have distinct provenance.
 
 ### Milestones and acceptance checks
 
@@ -46,7 +48,7 @@ The audit covers the local thesis checkout at 9901d8a including uncommitted chan
 
 ## Dataset evidence and limitations
 
-Joined the 214 frozen sequence keys in sampling_by_sequence.csv to 244 unique manual review rows. All 214 carry a target in 6–14 and confidence “certain”. This describes the annotation field, not independent agreement. The window counts below come from the archived December extraction (coverage.json). The local copy lacks the full VRS, masters and embedding caches, so these counts need verification against the controlled inputs before publication.
+Joined the 214 frozen sequence keys in sampling_by_sequence.csv to 244 unique manual review rows. All 214 carry a target in 6–14 and confidence “certain”. This describes the annotation field, not independent agreement. The window counts below come from the archived December extraction (coverage.json). We confirmed these counts separately against the complete controlled pilot inputs on TCML.
 
 | Split | People | Sessions | Left / right | Labelled windows | Visible Fetch target | Seen within history |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -137,7 +139,7 @@ Only 7 of 25 wearers have examples on both sides. A wearer-specific strategy cou
 | 3 | Is joint learning beneficial? | Train phase, object and hand separately with identical per-task eligibility. Predeclare a task-specific validation criterion for each pair including its joint control. | 9 plus matched selections |
 | 3 | Which instance scorer helps? | Shared dot product vs explicit gaze-relative scorer vs attention over visible candidates, with the same encoder. The existing CLIP cross-attention concerns scene fusion. | 6 |
 
-The last four comparisons are proposals. Add no tuning to the primary matrix. For a tuning study allocate equal validation-only trials and fix the search space before any test evaluation. For each predeclared hypothesis report effect sizes, apply Holm correction across its comparison family, and reserve confirmatory inference for independent users. With three wearers the smallest two-sided exact sign-flip p-value is 0.25.
+The signal, context, single-task and candidate-scorer ablations are proposals. Add no tuning to the primary matrix. For a tuning study allocate equal validation-only trials and fix the search space before any test evaluation. For each predeclared hypothesis report effect sizes, apply Holm correction across its comparison family, and reserve confirmatory inference for independent users. With three wearers the smallest two-sided exact sign-flip p-value is 0.25.
 
 ## Related datasets and contribution
 
@@ -180,11 +182,22 @@ Reuse frozen CLIP features. Historical accounting records about 23 min for extra
 
 The synthetic checks exercise all seven models and all three auxiliary weights. They also cover missing observations, endpoint alignment, participant overlap, label perturbation, candidate permutations, checkpoint replay and stream timing. The archived full pilot agrees with the original implementation to within 0.000001 on 24 synthetic windows. A short training-recording VRS replay yielded 14 decisions with detector boxes and measured hand joints after anchoring. These are integration checks only.
 
-A fresh review join confirms the label counts above. The only locally present original master report predates the required schema and disagrees with the current review. Use the verified cluster snapshot. Full source extraction, detector accuracy, a visually inspected live dashboard, hardware timing, physical trials and the full comparison remain outstanding.
+A fresh review join confirms the label counts above. The only locally present original master report predates the required schema and disagrees with the current review. Use the verified cluster snapshot. Detector accuracy, live hardware timing, physical trials and the full comparison remain outstanding.
 
 
 ### Checks after implementation
 
 Native extraction from one training and one validation VRS produced byte-identical manifests, NPZ files and coverage on two passes. All seven architectures and three auxiliary settings (including the repeated control) ran with a shared 32-window training sample and one update each. Independent validation reproduced their recorded metrics. These checks cover execution and data flow. They cannot establish accuracy, sensor quality across all wearers, or generalization. The training sample has examples for each supervised head.
 
-A separate replay exercised YOLO, gaze, measured wrists and both quality states. Receiver construction with SDK 2.5.1 succeeded without starting a stream. The local dashboard started. Visual inspection, live hardware timing and robot testing are pending. The legacy evaluator ran on synthetic batches with the actual terminal checkpoint. The older local manifest fails the new preflight as intended. A full historical rerun requires the restricted source snapshot. Direct TCML access on the documented SSH routes timed out, so the Slurm script has only been checked locally.
+A separate replay exercised YOLO, gaze, measured wrists and both quality states. Receiver construction with SDK 2.5.1 succeeded without starting a stream. The local dashboard started. Visual inspection, live hardware timing and robot testing are pending. The older local manifest fails the new preflight as intended.
+
+**TCML checks after VPN access was restored.** The 214 master CSVs, reports, CLIP caches, marker exports, review and training manifests passed source verification. The original pilot manifest and all 214 archives passed integrity and coverage checks. The archived joint pilot matched all 14 shared validation metrics. The repository now includes all 15 available weights including the six primary historical models.
+
+The seven new variants each ran one update with the same 32 training windows on a GTX 1080 Ti and scored 6,576 validation windows. The separate sensitivity check ran on CPU and included 9,061 validation windows with 471 left and 898 right Handover examples. Independently reloaded checkpoints reproduced the training-time validation metrics on each split. The Slurm template also launched one smoke task. No full training was performed.
+
+The GPU check used PyTorch 2.4.1+cu124 with the study container. Warm batch-one median forward times ranged from about 2.0 to 4.6 ms over the seven variants. Peak allocated training memory was below 90 MB in this brief check. These figures exclude the image encoders, CUDA context and display. They cannot establish sustained throughput or a full-epoch budget.
+
+
+**Historical replay.** For all six selected models, the archived model and training settings matched the resolved recipes. On the original validation split all six CPU receiving-side reports and five of six intention reports matched the archived CUDA metrics exactly. For fixed +1 s seed 43 one Fetch/Continue decision changed among 1,978 windows. The GPU replay matched all stored metrics for that seed. CPU differences in mean end-to-end pose error across the six checkpoints were under 0.0004 cm and 0.002 degrees. These checks cover saved weights and validation, with no new fit or test-set ranking.
+
+**Projection sensitivity.** Comparing complete feature rebuilds to the archived inputs exposed a version dependency. With Aria Tools 2.3.0 only the gaze coordinates changed. Maximum absolute differences were 0.00093 in normalized u and 0.00180 in v across 73,650 ticks. Marker candidates, coverage, label arrays and CLIP embeddings matched. For comparisons to the historical pilot, require Aria Tools 2.1.2 and check the full manifest. The direct VRS workflow with 2.3.0 defines a separate pipeline. Never combine both in one matrix.
