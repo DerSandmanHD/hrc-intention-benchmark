@@ -27,21 +27,13 @@ def main():
     cfg = resolve_config(template, args.descriptor, args.master_dir, args.seed)
     digest = trainer.sha256_file(args.checkpoint)
     inventory = json.loads((folder.parent / "weights/manifest.json").read_text())
-    experiment = {"fixed-1s": "residual_current_gate", "terminal": "terminal_endpose_learned"}[
-        args.model
+    primary = ("thesis-" + args.model, args.seed)
+    matches = [
+        item["sha256"]
+        for item in inventory["checkpoints"]
+        if (item["family"], item["seed"]) == primary
     ]
-    expected = {
-        (x["experiment"], x["seed"]): x["sha256"]
-        for x in inventory["missing_primary_thesis_checkpoints"]
-    }
-    expected.update(
-        {
-            ("terminal_endpose_learned", x["seed"]): x["sha256"]
-            for x in inventory["checkpoints"]
-            if x["family"] == "thesis-terminal"
-        }
-    )
-    if digest != expected[experiment, args.seed]:
+    if matches != [digest]:
         parser.error("Expected the selected final checkpoint for this model and seed")
     ckpt = torch.load(args.checkpoint, map_location="cpu", weights_only=True)
     device = torch.device(args.device)

@@ -98,33 +98,56 @@
       "seed": 44,
       "normalizer": "thesis-early-demo/best_pose_model.normalizer.json",
       "normalizer_sha256": "26db5dbf8bb94647200ed417af6db9ddc2089eba8cadd99ab0a1013026723f0c"
-    }
-  ],
-  "missing_primary_thesis_checkpoints": [
+    },
     {
-      "experiment": "residual_current_gate",
+      "path": "thesis-fixed-1s/seed42.pt",
+      "sha256": "b3c1d755e71912e468d4fcb7f18c81f3b83a9ab6e45085dbfd669c1c4a835736",
+      "bytes": 765954,
+      "family": "thesis-fixed-1s",
+      "provenance": "Final corrected thesis matrix, selected by validation intention macro-F1",
       "seed": 42,
-      "sha256": "b3c1d755e71912e468d4fcb7f18c81f3b83a9ab6e45085dbfd669c1c4a835736"
+      "normalizer": "thesis-terminal/seed44.normalizer.json",
+      "normalizer_sha256": "b93b37987e36cc52b2c98fea27c774d3f3328f8693d6d743ea73bee50bab36f6"
     },
     {
-      "experiment": "residual_current_gate",
+      "path": "thesis-fixed-1s/seed43.pt",
+      "sha256": "565d6262820a6505e64bb60f991de297b1f37ec3930f31f9a36e48746a20a0d0",
+      "bytes": 765954,
+      "family": "thesis-fixed-1s",
+      "provenance": "Final corrected thesis matrix, selected by validation intention macro-F1",
       "seed": 43,
-      "sha256": "565d6262820a6505e64bb60f991de297b1f37ec3930f31f9a36e48746a20a0d0"
+      "normalizer": "thesis-terminal/seed44.normalizer.json",
+      "normalizer_sha256": "b93b37987e36cc52b2c98fea27c774d3f3328f8693d6d743ea73bee50bab36f6"
     },
     {
-      "experiment": "residual_current_gate",
+      "path": "thesis-fixed-1s/seed44.pt",
+      "sha256": "9019ecb1d67ceae34fb6f47f17bc4cd8ce5661b7f889c0d0678d87ee8cdf3551",
+      "bytes": 765954,
+      "family": "thesis-fixed-1s",
+      "provenance": "Final corrected thesis matrix, selected by validation intention macro-F1",
       "seed": 44,
-      "sha256": "9019ecb1d67ceae34fb6f47f17bc4cd8ce5661b7f889c0d0678d87ee8cdf3551"
+      "normalizer": "thesis-terminal/seed44.normalizer.json",
+      "normalizer_sha256": "b93b37987e36cc52b2c98fea27c774d3f3328f8693d6d743ea73bee50bab36f6"
     },
     {
-      "experiment": "terminal_endpose_learned",
+      "path": "thesis-terminal/seed42.pt",
+      "sha256": "60f446ffb9f79e2a7a5ef765456461d0a9bb82af40879f2003890f5e9acce8f4",
+      "bytes": 287162,
+      "family": "thesis-terminal",
+      "provenance": "Final corrected thesis matrix, selected by validation intention macro-F1",
       "seed": 42,
-      "sha256": "60f446ffb9f79e2a7a5ef765456461d0a9bb82af40879f2003890f5e9acce8f4"
+      "normalizer": "thesis-terminal/seed44.normalizer.json",
+      "normalizer_sha256": "b93b37987e36cc52b2c98fea27c774d3f3328f8693d6d743ea73bee50bab36f6"
     },
     {
-      "experiment": "terminal_endpose_learned",
+      "path": "thesis-terminal/seed43.pt",
+      "sha256": "aee7a1259c502e4405a33b1c155905ff13c031a92b2dfc743b8218f96269dd13",
+      "bytes": 287162,
+      "family": "thesis-terminal",
+      "provenance": "Final corrected thesis matrix, selected by validation intention macro-F1",
       "seed": 43,
-      "sha256": "aee7a1259c502e4405a33b1c155905ff13c031a92b2dfc743b8218f96269dd13"
+      "normalizer": "thesis-terminal/seed44.normalizer.json",
+      "normalizer_sha256": "b93b37987e36cc52b2c98fea27c774d3f3328f8693d6d743ea73bee50bab36f6"
     }
   ]
 }

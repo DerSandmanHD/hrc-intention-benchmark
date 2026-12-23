@@ -9,7 +9,7 @@ This folder contains the model code and training dependencies for the two main t
 
 ## Check a checkpoint
 
-Run `python -m hrc.verify_weights` from the repository root. The [weights inventory](../weights/README.md) lists the available trained runs. The terminal checkpoint for seed 44 matches the final thesis table.
+Run `python -m hrc.verify_weights` from the repository root. The [weights inventory](../weights/README.md) lists the available trained runs. The repo includes all six selected primary checkpoints for seeds 42, 43 and 44.
 
 ## Prepare a training run from scratch
 
@@ -48,4 +48,4 @@ python legacy/evaluate.py --model terminal --seed 44 --split validation \
   --checkpoint weights/thesis-terminal/seed44.pt --output "$THESIS_RUN/replay.json"
 ```
 
-Use `--split test` only for the frozen historical comparison. The legacy loader constructs all splits together even when only validation is scored. This evaluator accepts the six selected historical primary hashes. Five files remain in the external archive. New retraining runs have their own digests and metrics. The legacy evaluator was exercised with the real terminal weights and synthetic batches. Full historical replay still requires the restricted masters. I haven't demonstrated bitwise reproducibility of retraining.
+Use `--split test` only for the frozen historical comparison. The legacy loader constructs all splits together even when only validation is scored. This evaluator accepts the six selected historical primary hashes. For the fixed +1 s model, use `--model fixed-1s` and the matching file under `weights/thesis-fixed-1s/`. New retraining runs have their own digests and metrics. The legacy evaluator was exercised with the real terminal weights and synthetic batches. Full historical replay still requires the restricted masters. I haven't demonstrated bitwise reproducibility of retraining.
