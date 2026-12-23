@@ -18,6 +18,11 @@ def resolve_config(template, descriptor_path, master_dir, seed):
     manifest_path = master_dir.parent / "dataset_manifest.csv"
     if not master_dir.is_dir() or not manifest_path.is_file():
         raise ValueError("Expected the archived masters and adjacent dataset_manifest.csv")
+    expected = "9426c0f15847fc3950d6b491ea363d842cb588072c2ee71e6683df054e6cca60"
+    if hashlib.sha256(manifest_path.read_bytes()).hexdigest() != expected:
+        raise ValueError(
+            "Expected the locked causal dataset_manifest.csv. A review inventory cannot drive legacy training."
+        )
     config["data"]["master_dir"] = str(master_dir)
     config["data"]["manifest_filter"]["path"] = str(manifest_path)
     for split in ("validation", "test"):

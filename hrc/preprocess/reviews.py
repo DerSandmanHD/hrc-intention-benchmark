@@ -7,10 +7,11 @@ from collections import Counter
 from pathlib import Path
 
 from ..protocol import OBJECT_IDS, SPLITS
-from .prepare import cohort
 
 
 def review_summary(root):
+    from .prepare import cohort
+
     base = root / "Data_collection"
     with (base / "manual_timestamp_review.csv").open(newline="", encoding="utf-8-sig") as f:
         rows = list(csv.DictReader(f))

@@ -65,7 +65,18 @@ def manifest(root):
     if len({r["encoder"] for r in records}) != 1:
         raise ValueError("Mixed or missing encoders")
     if not data.get("synthetic", False):
-        check_cohort((r["recording"], r["participant"], r["split"]) for r in records)
+        assignments = [(r["recording"], r["participant"], r["split"]) for r in records]
+        if data.get("smoke"):
+            original = list(map(tuple, data["original_assignments"]))
+            check_cohort(original)
+            if (
+                data.get("source") != "native-v1"
+                or not set(assignments) <= set(original)
+                or sorted(r["split"] for r in records) != ["train", "validation"]
+            ):
+                raise ValueError("Invalid native smoke sample")
+        else:
+            check_cohort(assignments)
     return data
 
 
@@ -104,6 +115,15 @@ def observations(root, r, *, labels=False):
             or np.any((rec["candidates"][..., :2] < 0) | (rec["candidates"][..., :2] > 1))
         ):
             raise ValueError("Invalid tracking or candidate coordinates")
+        if "rgb_times" in a or "vrs_sha256" in r:
+            captures = a["rgb_times"]
+            if (
+                captures.shape != (n,)
+                or not np.array_equal(captures >= 0, rec["rgb_valid"])
+                or np.any(captures > clock)
+                or np.any((captures >= 0) & (clock - captures > 250_000_000))
+            ):
+                raise ValueError("Invalid CLIP capture times")
         if labels:
             rec.update(intention=a["intention"], hand=int(a["hand"]), target=int(a["object_index"]))
             if (
@@ -123,13 +143,33 @@ def history(rec, end):
 
 
 class Windows:
-    def __init__(self, root, split, limit=None, sample_seed=42, auxiliary=False):
+    def __init__(
+        self, root, split, limit=None, sample_seed=42, auxiliary=False, validation_people=None
+    ):
         if auxiliary and split != "train":
             raise ValueError("Auxiliary supervision is train-only")
         self.auxiliary = auxiliary
         self.records, self.indices, self.participants = [], [], []
-        for r in manifest(root)["records"]:
-            if r["split"] != split:
+        info = manifest(root)
+        if validation_people is not None:
+            fingerprint = hashlib.sha256(json.dumps(validation_people).encode()).hexdigest()
+            if (
+                info.get("synthetic")
+                or info.get("smoke")
+                or fingerprint != "bd27b53195cee6eab18c0b45623047a91ef964fe2b6215d34d428c5bdf4921b0"
+            ):
+                raise ValueError("Expected the frozen sensitivity split on the full cohort")
+            people = sorted(
+                {r["participant"].casefold() for r in info["records"] if r["split"] != "test"}
+            )
+            validation_people = {people[i] for i in validation_people}
+        for r in info["records"]:
+            group = r["split"]
+            if group != "test" and validation_people is not None:
+                group = (
+                    "validation" if r["participant"].casefold() in validation_people else "train"
+                )
+            if group != split:
                 continue
             rec = observations(root, r, labels=True)
             i = len(self.records)

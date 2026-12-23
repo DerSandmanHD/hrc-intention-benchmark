@@ -380,6 +380,18 @@ def main():
         "--limit", type=int, help="Prepare the first N recordings as an extraction smoke test"
     )
     args = parser.parse_args()
+    from .reviews import review_summary
+
+    reviews = review_summary(args.root)
+    for count in reviews.values():
+        if (
+            count["review_report_mismatch"]
+            or count["missing_review"]
+            or count["reports_present"] != count["recordings"]
+        ):
+            parser.error(
+                "Incomplete or inconsistent master reports. Use the frozen sources or hrc.preprocess.native"
+            )
     records = cohort(args.root)
     if args.limit is not None:
         if args.limit <= 0:

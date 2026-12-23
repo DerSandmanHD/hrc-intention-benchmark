@@ -40,6 +40,8 @@ def main():
             raise ValueError(f"{group} differs from the frozen source: {file.name}")
         counts[group] += 1
 
+    check(a.root / "Data_collection/manual_timestamp_review.csv", "manual_reviews")
+    check(a.root / "Data_collection/dataset_manifest.csv", "legacy_manifest")
     descriptor = a.root / "Training/datasets" / f"{TAG}.json"
     if digest(descriptor) != a.descriptor_sha256:
         raise ValueError("Split descriptor digest mismatch")
