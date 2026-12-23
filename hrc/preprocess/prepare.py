@@ -3,6 +3,8 @@
 import argparse
 import json
 from collections import Counter, defaultdict
+from concurrent.futures import ProcessPoolExecutor
+from multiprocessing import get_context
 from functools import lru_cache
 from pathlib import Path
 
@@ -370,6 +372,10 @@ def audit(output, entries):
     return dict(by_split)
 
 
+def _extract(args):
+    return prepare_recording(*args)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, required=True, help="Frozen TCML code and data root")
@@ -379,7 +385,10 @@ def main():
     parser.add_argument(
         "--limit", type=int, help="Prepare the first N recordings as an extraction smoke test"
     )
+    parser.add_argument("--workers", type=int, default=1, help="Independent recording workers")
     args = parser.parse_args()
+    if args.workers < 1:
+        parser.error("--workers must be positive")
     from .reviews import review_summary
 
     reviews = review_summary(args.root)
@@ -398,13 +407,23 @@ def main():
             parser.error("--limit must be positive")
         records = records[: args.limit]
     args.output.mkdir(parents=True, exist_ok=False)
+    tasks = [
+        (args.root, key, participant, split, args.output / f"{key}.npz")
+        for key, participant, split in records
+    ]
     entries = []
-    for record, participant, split in records:
-        entries.append(
-            prepare_recording(args.root, record, participant, split, args.output / f"{record}.npz")
-        )
-        if len(entries) % 10 == 0 or len(entries) == len(records):
-            print(f"Prepared {len(entries)}/{len(records)} recordings", flush=True)
+
+    def collect(results):
+        for result in results:
+            entries.append(result)
+            if len(entries) % 10 == 0 or len(entries) == len(records):
+                print(f"Prepared {len(entries)}/{len(records)} recordings", flush=True)
+
+    if args.workers == 1:
+        collect(map(_extract, tasks))
+    else:
+        with ProcessPoolExecutor(max_workers=args.workers, mp_context=get_context("spawn")) as pool:
+            collect(pool.map(_extract, tasks))
     stats = audit(args.output, entries)
     if len({r["encoder"] for r in entries}) != 1:
         raise ValueError("Mixed RGB encoders")
