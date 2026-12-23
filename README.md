@@ -6,9 +6,11 @@ The models look at about two seconds of observations. They use gaze, head motion
 
 ## Run a small example
 
-After cloning the private repository with `git clone https://github.com/DerSandmanHD/hrc-intention-benchmark.git`, run `cd hrc-intention-benchmark`. The easiest way to try the repo is to run it on synthetic data. This takes one small training step per model and works on a CPU with Python 3.10. Run these commands from the repository folder.
+You can try all seven models on a CPU with Python 3.10. The example uses synthetic data and runs one training step per model. The public repository also includes [15 saved checkpoints](weights/README.md) and their supporting files. The study recordings, extracted features and new training outputs stay in controlled storage.
 
 ```bash
+git clone https://github.com/DerSandmanHD/hrc-intention-benchmark.git
+cd hrc-intention-benchmark
 python3.10 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt

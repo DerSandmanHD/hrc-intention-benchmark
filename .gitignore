@@ -17,6 +17,5 @@ __pycache__/
 !/legacy/configs/*.json
 !/weights/README.md
 !/weights/manifest.json
-!/weights/*/*.pt
-!/weights/*/*.normalizer.json
+# Released weights are already tracked. Keep new checkpoints and normalizers local.
 !/configs/*.sbatch
