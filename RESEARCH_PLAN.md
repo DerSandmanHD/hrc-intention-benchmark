@@ -2,7 +2,7 @@
 
 **Decision for the paper.** Establish the dataset and a causal, subject-disjoint benchmark first. The strongest immediate test is whether temporal context improves target selection beyond looking at the candidate nearest to the gaze point. Treat robot execution and a controlled user study as a second stage.
 
-**First full benchmark · 23 December 2026.** We launched revision `5e80168` on TCML with the frozen pilot inputs, [benchmark recipe](configs/benchmark.json) and [two-sided validation split](REPRODUCTION.md#choose-a-validation-split). There are 165 training recordings, 26 validation recordings and 23 held-out recordings. Each of the seven architectures trains for 20 epochs per seed (42, 43 and 44). The first saved checkpoints confirm 48,049 training and 9,061 validation windows per seed, Fetch-only object supervision and zero pose loss. Only validation is scheduled. No test evaluation or extra ablations are part of this run. Full results have yet to be verified. See [earlier checks](#checks-after-implementation).
+**First full benchmark · 23 December 2026.** We completed training and validation with revision `5e80168` on TCML with the frozen pilot inputs, [benchmark recipe](configs/benchmark.json) and [two-sided validation split](REPRODUCTION.md#choose-a-validation-split). There are 165 training recordings, 26 validation recordings and 23 held-out recordings. Each of the seven architectures trained for 20 epochs per seed (42, 43 and 44). The saved checkpoints confirm 48,049 training and 9,061 validation windows per seed, Fetch-only object supervision and zero pose loss. Independent validation and the [audit](REPRODUCTION.md#check-a-completed-validation-run) at revision `00717e0` verified all 21 selected checkpoints. The first maximum of intention macro-F1 was selected for each fit. All pooled validation metrics matched the training logs exactly after reloading. The test data and additional ablations were excluded. The checkpoints from this run and the numerical reports remain in controlled storage. See [earlier checks](#checks-after-implementation).
 
 ### Which labels support this benchmark?
 
@@ -201,7 +201,7 @@ Reuse frozen CLIP features. Historical accounting records about 23 min for extra
 
 The synthetic checks exercise all seven models and all three auxiliary weights. They also cover missing observations, endpoint alignment, participant overlap, label perturbation, candidate permutations, checkpoint replay and stream timing. The archived full pilot agrees with the original implementation to within 0.000001 on 24 synthetic windows. A short training-recording VRS replay yielded 14 decisions with detector boxes and measured hand joints after anchoring. These are integration checks only.
 
-A fresh review join confirms the label counts above. The only locally present original master report predates the required schema and disagrees with the current review. Use the verified cluster snapshot. Detector accuracy, live hardware timing, physical trials and the full comparison remain outstanding.
+A fresh review join confirms the label counts above. The only locally present original master report predates the required schema and disagrees with the current review. Use the verified cluster snapshot. Detector accuracy, live hardware timing, physical trials and held-out evaluation remain outstanding.
 
 ### Checks after implementation
 
