@@ -4,6 +4,8 @@
 
 **First full benchmark · 23 December 2026.** We completed training and validation with revision `5e80168` on TCML with the frozen pilot inputs, [benchmark recipe](configs/benchmark.json) and [two-sided validation split](REPRODUCTION.md#choose-a-validation-split). There are 165 training recordings, 26 validation recordings and 23 held-out recordings. Each of the seven architectures trained for 20 epochs per seed (42, 43 and 44). The saved checkpoints confirm 48,049 training and 9,061 validation windows per seed, Fetch-only object supervision and zero pose loss. Independent validation and the [audit](REPRODUCTION.md#check-a-completed-validation-run) at revision `00717e0` verified all 21 selected checkpoints. The first maximum of intention macro-F1 was selected for each fit. All pooled validation metrics matched the training logs exactly after reloading. The test data and additional ablations were excluded. The checkpoints from this run and the numerical reports remain in controlled storage. See [earlier checks](#checks-after-implementation).
 
+**Development closure · 23 December 2026.** All 27 additional fits at revision `23fb2fa` completed and passed independent validation. We checked 48 training histories, selected epochs and checkpoint digests, and rehearsed the event analysis on validation. The private evidence lock was generated and verified with revision `3163709` before the held-out evaluation. See the [protocol](FINAL_PROTOCOL.md) and [reproduction procedure](REPRODUCTION.md#freeze-the-final-comparison). The separate development arms cannot replace a primary model. Study reports and all newly fitted weights stay outside Git.
+
 ### Which labels support this benchmark?
 
 The thesis methods chapter, “Recording Procedure” and “Audio-Based Phase Segmentation”, describes a sequence of instructions. Participants first interacted with objects, then selected, looked at and pointed to one item between SECOND and DONE. After THIRD they extended the receiving hand. The benchmark predicts these recorded phases. The protocol does not independently establish a spontaneous change in the need for assistance. Since participants were instructed to look at the item, nearest gaze is an important baseline.
@@ -195,7 +197,7 @@ Report participant-paired differences with intervals, then model success using a
 The [IEEE RAS calendar](https://www.ieee-ras.org/event/2027-ieee-rsj-international-conference-on-intelligent-robots-and-systems-iros-70525/) lists IROS paper submission on **1 March 2027**. The [RO-MAN call](https://ro-man2027.ca/call-for-papers/) requires a full paper on **5 March 2027 at 23:59:59 EST**. Only timely submissions may be revised until **19 March**. This supersedes the earlier 7 March planning note. Our original 31 March target is too late. Choose one venue and check anonymization and submission policies before uploading.
 
 - December — freeze the phase definitions, verified inputs and split for the first full run.
-- January — review validation, missed targets, split support and uncertainty. Run the pose ablation after separate approval.
+- January — review the paired validation results, missed targets, split support and uncertainty with the supervisor.
 - Early February — complete grouped validation and paper tables, assess whether the robot part has sufficient evidence.
 - By 22 February — freeze a manuscript, check submission rules and review the release with the supervisor. Plan a separate study if robot evidence is incomplete.
 
