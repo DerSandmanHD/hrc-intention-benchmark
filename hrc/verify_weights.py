@@ -53,13 +53,22 @@ def verify_checkpoint(root, item):
         normalization = json.loads(normalizer_path.read_text())
         model, checkpoint = load_thesis_model(path)
         dim = checkpoint["input_dim"]
-        if len(normalization["model_feature_columns"]) != dim:
-            raise ValueError(f"Normalizer and model feature counts differ: {path}")
+        norm = normalization["normalizer"]
+        if (
+            len(normalization["model_feature_columns"]) != dim
+            or normalization["model_feature_columns"] != norm["output_feature_names"]
+            or normalization["feature_columns"] != norm["feature_names"]
+            or any(len(norm[k]) != len(norm["feature_names"]) for k in ("mean", "std"))
+            or not torch.isfinite(torch.tensor([norm["mean"], norm["std"]])).all()
+            or min(norm["std"]) <= 0
+        ):
+            raise ValueError(f"Invalid normalizer or model schema: {path}")
         reference = torch.zeros(1, 2, 7)
         reference[..., 6] = 1
         outputs = model(torch.zeros(1, checkpoint["window_size"], dim), reference)
-    if not torch.isfinite(outputs["hand" if item["family"] == "joint-pilot" else "receiving_hand_logits"]).all():
-        raise ValueError(f"Nonfinite receiving-hand scores: {path}")
+    for name, value in outputs.items():
+        if torch.is_tensor(value) and not torch.isfinite(value).all():
+            raise ValueError(f"Nonfinite {name} in {path}")
 
 
 def main():
@@ -68,6 +77,11 @@ def main():
     args = parser.parse_args()
     torch.set_num_threads(2)
     inventory = json.loads((args.weights / "manifest.json").read_text())
+    paths = [item["path"] for item in inventory["checkpoints"]]
+    if not paths or sorted(paths) != sorted(
+        str(f.relative_to(args.weights)) for f in args.weights.rglob("*.pt")
+    ):
+        raise ValueError("Checkpoints and manifest inventory differ")
     for item in inventory["checkpoints"]:
         verify_checkpoint(args.weights, item)
         print(f"OK {item['path']}")
