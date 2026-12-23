@@ -17,6 +17,15 @@ VARIANTS = (
 )
 # Optional instance heads share the additive CLIP Transformer backbone.
 INSTANCE_VARIANTS = ("clip_relative", "clip_instance")
+# Additive CLIP controls. Keep the 3D tracking flag shared with the retained
+# wrist modality. The uv-valid flag belongs to position alone.
+REMOVED_CHANNELS = {
+    "clip_no_gaze": tuple(range(4)),
+    "clip_no_position": tuple(i + k for i in (12, 24) for k in range(1, 7)),
+    "clip_no_orientation": tuple(i + k for i in (12, 24) for k in range(7, 11)),
+    "clip_no_vio": tuple(range(4, 12)),
+}
+SIGNAL_VARIANTS = (*REMOVED_CHANNELS, "clip_no_context")
 GROUPS = (slice(0, 4), slice(4, 12), slice(12, 24), slice(24, 36))
 
 
@@ -30,9 +39,13 @@ def transformer(width):
 class JointPredictor(nn.Module):
     def __init__(self, variant, width=48):
         super().__init__()
-        if variant not in (*VARIANTS, *INSTANCE_VARIANTS, "learned"):
+        if variant not in (*VARIANTS, *INSTANCE_VARIANTS, *SIGNAL_VARIANTS, "learned"):
             raise ValueError("Unknown architecture")
         self.variant = variant
+        if variant in REMOVED_CHANNELS:
+            keep = torch.ones(len(SENSORS))
+            keep[list(REMOVED_CHANNELS[variant])] = 0
+            self.register_buffer("keep", keep, persistent=False)
         self.uses_rgb = variant.startswith("clip_") or variant == "learned"
         self.object_token = nn.Sequential(nn.Linear(2, width), nn.GELU(), nn.Linear(width, width))
         self.input = nn.LayerNorm(width)
@@ -118,9 +131,14 @@ class JointPredictor(nn.Module):
         return x if visual is None else x + visual
 
     def forward(self, rgb, rgb_valid, sensor, candidates):
+        if self.variant in REMOVED_CHANNELS:
+            sensor = sensor * self.keep
         valid = candidates[..., 2] > 0
         tokens = self.object_token(candidates[..., :2]).masked_fill(~valid.unsqueeze(-1), 0)
         pooled = tokens.sum(2) / valid.sum(2, keepdim=True).clamp_min(1)
+        if self.variant == "clip_no_context":
+            # The final instance scorer still needs the current candidate set.
+            pooled = torch.zeros_like(pooled)
         visual = None
         if self.uses_rgb:
             flag = rgb_valid.unsqueeze(-1)

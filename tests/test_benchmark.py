@@ -16,7 +16,15 @@ from hrc.deployment.inference import (
 )
 from hrc.deployment.replay import dashboard
 from hrc.evaluate import evaluate, f1
-from hrc.model import INSTANCE_VARIANTS, VARIANTS, JointPredictor, decisions, decode, objective
+from hrc.model import (
+    INSTANCE_VARIANTS,
+    SIGNAL_VARIANTS,
+    VARIANTS,
+    JointPredictor,
+    decisions,
+    decode,
+    objective,
+)
 from hrc.preprocess.cache import causal_align
 from hrc.preprocess.fixture import generate
 from hrc.protocol import RGB_DIM, SENSORS, STEP_NS, WINDOW
@@ -39,7 +47,7 @@ class JointTests(unittest.TestCase):
         self.labels = torch.tensor([1, 1, 2]), torch.tensor([0, 1, 1]), torch.tensor([0, 1, 1])
 
     def test_all_variants_forward_backward_and_permutation(self):
-        for v in VARIANTS + INSTANCE_VARIANTS:
+        for v in VARIANTS + INSTANCE_VARIANTS + SIGNAL_VARIANTS:
             with self.subTest(v=v):
                 model = JointPredictor(v).eval()
                 out = model(*self.inputs)
@@ -59,6 +67,58 @@ class JointTests(unittest.TestCase):
                 other = model(self.rgb, self.mask, self.sensor, changed)
                 torch.testing.assert_close(out["log_phase"], other["log_phase"])
                 torch.testing.assert_close(out["object"][:, order], other["object"])
+
+    def test_interventions_match_manual_input_removal(self):
+        for name, removed in {
+            "clip_no_gaze": [i for i, k in enumerate(SENSORS) if k.startswith("gaze_")],
+            "clip_no_vio": [i for i, k in enumerate(SENSORS) if k.startswith("device_")],
+            "clip_no_position": [
+                i
+                for i, k in enumerate(SENSORS)
+                if k.startswith(("left_", "right_"))
+                and k.partition("_")[2] in ("u", "v", "uv_valid", "x", "y", "z")
+            ],
+            "clip_no_orientation": [
+                i
+                for i, k in enumerate(SENSORS)
+                if k.startswith(("left_", "right_"))
+                and k.partition("_")[2] in ("qx", "qy", "qz", "qw")
+            ],
+        }.items():
+            torch.manual_seed(42)
+            control = JointPredictor("clip_transformer").eval()
+            sensor = self.sensor.clone()
+            sensor[..., removed] = 0
+            expected = control(self.rgb, self.mask, sensor, self.objects)
+            torch.manual_seed(42)
+            model = JointPredictor(name).eval()
+            original = self.sensor.clone()
+            out = model(*self.inputs)
+            torch.testing.assert_close(original, self.sensor)
+            for key in expected:
+                torch.testing.assert_close(out[key], expected[key])
+        model = JointPredictor("clip_no_context").eval()
+        out = model(*self.inputs)
+        changed = self.objects.clone()
+        changed[:, :, :, :2] = 1 - changed[:, :, :, :2]
+        other = model(self.rgb, self.mask, self.sensor, changed)
+        for key in ("hand", "log_phase", "hidden"):
+            torch.testing.assert_close(other[key], out[key])
+        self.assertFalse(torch.allclose(other["object"], out["object"]))
+
+    def test_additional_fits(self):
+        from hrc.train import recipe
+        from itertools import product
+
+        pairs = set()
+        for path in ("pose_additional", "instance_additional", "signal_ablation"):
+            cfg = recipe(Path(f"configs/{path}.json"))
+            for k, v in recipe(Path("configs/benchmark.json")).items():
+                if k not in ("variants", "pose_weights"):
+                    self.assertEqual(cfg[k], v)
+            pairs.update(product(cfg["variants"], cfg["pose_weights"], cfg["seeds"]))
+        self.assertEqual(len(pairs), 27)
+        self.assertNotIn(("clip_transformer", 0.0, 42), pairs)
 
     def test_instance_heads_share_encoder_and_gate_missing_gaze(self):
         sensor = self.sensor.clone()
@@ -80,7 +140,7 @@ class JointTests(unittest.TestCase):
             self.assertTrue(any(p.grad.abs().sum() > 0 for p in head.parameters()))
 
     def test_exact_rgb_contrast_and_empty_streams(self):
-        for v in VARIANTS + INSTANCE_VARIANTS:
+        for v in VARIANTS + INSTANCE_VARIANTS + SIGNAL_VARIANTS:
             model = JointPredictor(v).eval()
             baseline = model(*self.inputs)["log_phase"]
             changed = model(self.rgb + 3, *self.inputs[1:])["log_phase"]
