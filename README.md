@@ -33,6 +33,8 @@ I keep the recordings and derived features outside GitHub. If you have the origi
 
 For the **joint intention, object and hand pilot**, the checkpoint is already in this repo. To evaluate its original scores, use the matching input manifest and NPZ files. I also included **all six final thesis checkpoints** for the +1 s and terminal models, their training code and both recipes. You can load all 15 saved models without the study recordings. Training the thesis models from scratch requires the original training data. I haven't checked whether a new training run produces identical weights. [Saved weights](weights/README.md) · [Original thesis models](legacy/README.md)
 
+The [held-out protocol](FINAL_PROTOCOL.md) describes the hypotheses and scoring rules. The [reproduction guide](REPRODUCTION.md#freeze-the-final-comparison) covers the checkpoint lock and paper tables.
+
 ## Where the code is
 
 | What | Where |

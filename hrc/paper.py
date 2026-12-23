@@ -492,12 +492,57 @@ def figures(runs, folder, split, stats):
     save(fig, "object_errors")
 
 
+def development(work, folder):
+    """Reuse the original additive reference without fitting another control."""
+    from .final import RECIPES, verify_group
+
+    for group in RECIPES:
+        verify_group(work, group)
+    control = read(work / "validation-report" / "report.json")["runs"][BASE]
+    rows = []
+    for group in RECIPES[1:]:
+        data = read(work / "ablations" / (group + "-validation") / "report.json")
+        for model, runs in data["runs"].items():
+            if [r["seed"] for r in runs] != [42, 43, 44]:
+                raise ValueError("Unmatched ablation seeds")
+            for metric in ENDPOINTS:
+                scores = [r["overall"][metric] for r in runs]
+                delta = [v - r["overall"][metric] for v, r in zip(scores, control, strict=True)]
+                people = [
+                    a - b
+                    for a, b in zip(
+                        by_wearer(runs, metric), by_wearer(control, metric), strict=True
+                    )
+                    if a is not None and b is not None
+                ]
+                rows.append(
+                    dict(
+                        group=group,
+                        model=model,
+                        reference=BASE,
+                        metric=metric,
+                        mean=mean(scores),
+                        sd=stdev(scores),
+                        delta=mean(delta),
+                        delta_sd=stdev(delta),
+                        delta42=delta[0],
+                        delta43=delta[1],
+                        delta44=delta[2],
+                        wearer_delta=mean(people) if people else None,
+                    )
+                )
+    save_csv(folder / "ablation_validation.csv", rows)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--report", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--lock", type=Path)
     parser.add_argument("--approved-sha256")
+    parser.add_argument(
+        "--development", type=Path, help="Also check the private validation matrices"
+    )
     args = parser.parse_args()
     report = read(args.report)
     if report["split"] == "test" and (not args.lock or digest(args.lock) != args.approved_sha256):
@@ -505,6 +550,8 @@ def main():
     validate(report, read(args.lock) if args.lock else None)
     args.output.mkdir(parents=True, exist_ok=False)
     runs = report["runs"]
+    if args.development:
+        development(args.development, args.output)
     stats = tables(runs, args.output)
     latex(args.output, stats, runs)
     figures(runs, args.output, report["split"], stats)
