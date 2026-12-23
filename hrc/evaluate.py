@@ -67,7 +67,7 @@ def profile(model, ds, device, repeats=100):
 
 
 @torch.inference_mode()
-def evaluate(model, loader, device, scope):
+def evaluate(model, loader, device, scope, *, endpoints=None):
     model.eval()
     phases, hands = np.zeros((3, 3), int), np.zeros((2, 2), int)
     counts = Counter()
@@ -113,6 +113,11 @@ def evaluate(model, loader, device, scope):
         needs_hand = phase == 2
         complete = (~needs_object | annotated) & (~needs_hand | receiving)
         hit = (phase_hat == phase) & (~needs_object | correct) & (~needs_hand | (hand_hat == hand))
+        if endpoints is not None:
+            # Append only after inference. Order follows the sequential dataset.
+            endpoints.extend(
+                torch.stack([phase, complete.long(), hit.long()], dim=1).cpu().tolist()
+            )
         exact += int((complete & hit).sum())
         eligible += int(complete.sum())
         joint_object += int((correct & (phase_hat == phase)).sum())
@@ -148,11 +153,26 @@ def evaluate(model, loader, device, scope):
     }
 
 
-def score(model, ds, device, scope, batch_size):
+def event_scores(ds, endpoints):
+    """One summary per recording and true phase, without source identifiers."""
+    groups = {}
+    for (record, _), (phase, eligible, correct) in zip(ds.indices, endpoints, strict=True):
+        if eligible:
+            groups.setdefault((record, phase), []).append(correct)
+    return [
+        dict(record=rec, phase=phase, windows=len(hits), first=hits[0], correct=sum(hits))
+        for (rec, phase), hits in groups.items()
+    ]
+
+
+def score(model, ds, device, scope, batch_size, *, events=False):
     def compute(dataset):
         return evaluate(model, DataLoader(dataset, batch_size=batch_size), device, scope)
 
-    overall = compute(ds)
+    endpoints = [] if events else None
+    overall = evaluate(
+        model, DataLoader(ds, batch_size=batch_size), device, scope, endpoints=endpoints
+    )
     groups = {}
     for i, (rec, _) in enumerate(ds.indices):
         groups.setdefault(ds.participants[rec], []).append(i)
@@ -171,7 +191,10 @@ def score(model, ds, device, scope, batch_size):
     ):
         vals = [row[name] for row in people if row[name] is not None]
         macro[name] = {"mean": float(np.mean(vals)) if vals else None, "participants": len(vals)}
-    return {"overall": overall, "by_participant": people, "equal_participant_weight": macro}
+    result = {"overall": overall, "by_participant": people, "equal_participant_weight": macro}
+    if events:
+        result["events"] = event_scores(ds, endpoints)
+    return result
 
 
 def main():

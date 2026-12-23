@@ -171,7 +171,14 @@ def evaluate_matrix(a):
         name = f"{variant}_pose{weight:g}"
         checkpoint, cfg = found[variant, weight, seed]
         model, _ = load_model(checkpoint, a.device)
-        result = score(model, ds, a.device, cfg["object_scope"], cfg["batch_size"])
+        result = score(
+            model,
+            ds,
+            a.device,
+            cfg["object_scope"],
+            cfg["batch_size"],
+            events=getattr(a, "events", False),
+        )
         metrics = json.loads(checkpoint.with_name("metrics.json").read_text())
         if cfg != metrics["config"] or digest(checkpoint) != metrics["checkpoint_sha256"]:
             raise ValueError("Inconsistent training metadata")
@@ -309,6 +316,9 @@ def main():
         p.add_argument("--" + flag, type=Path, required=True)
     p.add_argument("--split", choices=("validation", "test"), required=True)
     p.add_argument("--device", default="cpu")
+    p.add_argument(
+        "--events", action="store_true", help="Include private recording-phase summaries"
+    )
     audit = commands.add_parser(
         "audit", help="Check validation replay and compare object accuracy with gaze"
     )
