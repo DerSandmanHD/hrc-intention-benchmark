@@ -19,3 +19,7 @@ __pycache__/
 !/weights/manifest.json
 # Released weights are already tracked. Keep new checkpoints and normalizers local.
 !/configs/*.sbatch
+
+!/.github/workflows/tests.yml
+
+!/.gitattributes

@@ -79,7 +79,7 @@ def main():
     inventory = json.loads((args.weights / "manifest.json").read_text())
     paths = [item["path"] for item in inventory["checkpoints"]]
     if not paths or sorted(paths) != sorted(
-        str(f.relative_to(args.weights)) for f in args.weights.rglob("*.pt")
+        f.relative_to(args.weights).as_posix() for f in args.weights.rglob("*.pt")
     ):
         raise ValueError("Checkpoints and manifest inventory differ")
     for item in inventory["checkpoints"]:

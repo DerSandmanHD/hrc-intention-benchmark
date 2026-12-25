@@ -127,7 +127,7 @@ def write_report(folder, table, resources):
             svg.append(f'<circle cx="{x}" cy="{y}" r="6" fill="#08636c"/>')
     for i in range(5):
         svg.append(f'<text x="{265+i*100}" y="{height-18}" text-anchor="middle">{i*25}%</text>')
-    (folder / "joint.svg").write_text("\n".join(svg + ["</g></svg>"]))
+    (folder / "joint.svg").write_text("\n".join(svg + ["</g></svg>"]), encoding="utf-8")
     (folder / "scores.tex").write_text("\n".join(latex + [r"\end{tabular}\endgroup"]))
 
 
