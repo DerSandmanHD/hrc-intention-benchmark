@@ -4,6 +4,12 @@ In my master's thesis, I used recordings from Aria glasses to study user intenti
 
 The models look at about two seconds of observations. They use gaze, head motion, measured wrist positions and orientations, and the 2D positions of visible objects. Three of the seven variants also use CLIP features from the camera images. The main model uses the current wrist measurements. A separate experiment tests whether adding a future-wrist loss during training helps with intention or hand classification.
 
+## Check the public release
+
+Start with the unit tests for data alignment, label handling and evaluation. The weight verifier checks the manifest and runs synthetic forward passes. Neither step requires participant recordings. For the scope of each result, see [the protocol](FINAL_PROTOCOL.md) and [reproduction notes](REPRODUCTION.md).
+
+On Windows, activate the environment with `.venv\Scripts\Activate.ps1` in PowerShell. The example below uses Bash.
+
 ## Run a small example
 
 You can try all seven models on a CPU with Python 3.10. The example uses synthetic data and runs one training step per model. The public repository also includes [15 saved checkpoints](weights/README.md) and their supporting files. The study recordings, extracted features and new training outputs stay in controlled storage.
